@@ -39,6 +39,24 @@
 			<!-- Série 3.x pour Spring Boot 4.x (3.3.0 est construite sur Spring Boot 4.2.0). -->
 			<version>3.3.0</version>
 		</dependency>
+		<!-- JWT : les trois dépendances JJWT doivent avoir la même version. -->
+		<dependency>
+			<groupId>io.jsonwebtoken</groupId>
+			<artifactId>jjwt-api</artifactId>
+			<version>0.13.0</version>
+		</dependency>
+		<dependency>
+			<groupId>io.jsonwebtoken</groupId>
+			<artifactId>jjwt-impl</artifactId>
+			<version>0.13.0</version>
+			<scope>runtime</scope>
+		</dependency>
+		<dependency>
+			<groupId>io.jsonwebtoken</groupId>
+			<artifactId>jjwt-jackson</artifactId>
+			<version>0.13.0</version>
+			<scope>runtime</scope>
+		</dependency>
 
 		<dependency>
 			<groupId>org.postgresql</groupId>
@@ -108,6 +126,26 @@
 						</configuration>
 					</execution>
 				</executions>
+			</plugin>
+			<!-- Tests : charge Mockito comme agent Java au démarrage (le chargement dynamique
+			     sera interdit par les futurs JDK). Expose ${org.mockito:mockito-core:jar} à Surefire. -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-dependency-plugin</artifactId>
+				<executions>
+					<execution>
+						<goals>
+							<goal>properties</goal>
+						</goals>
+					</execution>
+				</executions>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<configuration>
+					<argLine>-javaagent:${org.mockito:mockito-core:jar}</argLine>
+				</configuration>
 			</plugin>
 		</plugins>
 	</build>

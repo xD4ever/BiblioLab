@@ -2,19 +2,46 @@
   "info": {
     "_postman_id": "3f1d8f2e-6b1a-4c55-9a3e-0b1b11a0b001",
     "name": "BiblioLab",
-    "description": "Tests manuels de l'API BiblioLab. Variable baseUrl : http://localhost:8080 par défaut (modifier si l'API tourne sur un autre port).",
+    "description": "Tests de l'API BiblioLab. Variable baseUrl : http://localhost:8080 par défaut. Lancer la collection entière dans l'ordre (Run collection) : les requêtes partagent des variables (bookId, tokens).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
-    { "key": "baseUrl", "value": "http://localhost:8080" }
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "bookId",
+      "value": ""
+    },
+    {
+      "key": "adminToken",
+      "value": ""
+    },
+    {
+      "key": "readerToken",
+      "value": ""
+    },
+    {
+      "key": "readerBookId",
+      "value": ""
+    },
+    {
+      "key": "forgedToken",
+      "value": ""
+    }
   ],
   "item": [
     {
-      "name": "Socle",
+      "name": "1. Socle",
       "item": [
         {
           "name": "GET /api/hello",
-          "request": { "method": "GET", "url": "{{baseUrl}}/api/hello" },
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/hello",
+            "header": []
+          },
           "event": [
             {
               "listen": "test",
@@ -30,7 +57,11 @@
         },
         {
           "name": "GET /api/books",
-          "request": { "method": "GET", "url": "{{baseUrl}}/api/books" },
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/books",
+            "header": []
+          },
           "event": [
             {
               "listen": "test",
@@ -46,6 +77,860 @@
                   "  pm.expect(dune.authorName).to.eql('Frank Herbert');",
                   "  pm.expect(dune.themeName).to.eql('Science-fiction');",
                   "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Connexion (JWT)",
+      "item": [
+        {
+          "name": "POST /api/auth/login admin",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"username\": \"admin\", \"password\": \"Admin#2026\"}"
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const session = pm.response.json();",
+                  "pm.test('token, username et role', () => { pm.expect(session).to.have.all.keys('token', 'username', 'role'); pm.expect(session.role).to.eql('ADMIN'); });",
+                  "pm.collectionVariables.set('adminToken', session.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /api/auth/login reader",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"username\": \"reader\", \"password\": \"Reader#2026\"}"
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const session = pm.response.json();",
+                  "pm.test('rôle USER', () => pm.expect(session.role).to.eql('USER'));",
+                  "pm.collectionVariables.set('readerToken', session.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /api/auth/login mauvais mot de passe",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"username\": \"admin\", \"password\": \"mauvais\"}"
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));",
+                  "pm.test('JSON d\\'erreur du contrat', () => { pm.expect(pm.response.json()).to.have.all.keys('status', 'error', 'message', 'timestamp'); pm.expect(pm.response.json().message).to.eql(\"Identifiants invalides\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /api/auth/login identifiant vide",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"username\": \"\", \"password\": \"x\"}"
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('message de validation', () => pm.expect(pm.response.json().message).to.include(\"username : L'identifiant est obligatoire\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. CRUD et erreurs",
+      "item": [
+        {
+          "name": "GET /api/books?themeId=1",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/books?themeId=1",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const books = pm.response.json();",
+                  "pm.test('livres de science-fiction', () => { pm.expect(books.map(b => b.title)).to.include.members(['Dune', 'Fondation']); books.forEach(b => pm.expect(b.themeId).to.eql(1)); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /api/books/1",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/books/1",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Dune', () => pm.expect(pm.response.json().title).to.eql('Dune'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /api/books/99",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/books/99",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 Not Found', () => pm.response.to.have.status(404));",
+                  "pm.test('JSON d\\'erreur du contrat', () => { pm.expect(pm.response.json()).to.have.all.keys('status', 'error', 'message', 'timestamp'); pm.expect(pm.response.json().message).to.eql(\"Livre introuvable : 99\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /api/books",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/books",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\": \"Le Messie de Dune\", \"publicationYear\": 1969, \"authorId\": 1, \"themeId\": 1}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "const book = pm.response.json();",
+                  "pm.test('Location /api/books/{id}', () => pm.expect(pm.response.headers.get('Location')).to.eql('/api/books/' + book.id));",
+                  "pm.test('livre créé au format du contrat', () => { pm.expect(book).to.have.all.keys('id', 'title', 'publicationYear', 'authorId', 'authorName', 'themeId', 'themeName'); pm.expect(book.authorName).to.eql('Frank Herbert'); });",
+                  "pm.collectionVariables.set('bookId', book.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PUT /api/books/{bookId}",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/books/{{bookId}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\": \"Le Messie de Dune (édition révisée)\", \"publicationYear\": 1969, \"authorId\": 1, \"themeId\": 1}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('titre modifié', () => pm.expect(pm.response.json().title).to.eql('Le Messie de Dune (édition révisée)'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /api/books titre vide",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/books",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\": \"\", \"publicationYear\": 1969, \"authorId\": 1, \"themeId\": 1}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('JSON d\\'erreur du contrat', () => { pm.expect(pm.response.json()).to.have.all.keys('status', 'error', 'message', 'timestamp'); pm.expect(pm.response.json().message).to.eql(\"title : Le titre est obligatoire\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /api/books année négative",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/books",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\": \"Livre\", \"publicationYear\": -5, \"authorId\": 1, \"themeId\": 1}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('JSON d\\'erreur du contrat', () => { pm.expect(pm.response.json()).to.have.all.keys('status', 'error', 'message', 'timestamp'); pm.expect(pm.response.json().message).to.eql(\"publicationYear : L'année doit être positive\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /api/books authorId = 99",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/books",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\": \"Livre fantôme\", \"publicationYear\": 2000, \"authorId\": 99, \"themeId\": 1}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 Not Found', () => pm.response.to.have.status(404));",
+                  "pm.test('JSON d\\'erreur du contrat', () => { pm.expect(pm.response.json()).to.have.all.keys('status', 'error', 'message', 'timestamp'); pm.expect(pm.response.json().message).to.eql(\"Auteur introuvable : 99\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /api/books JSON mal formé",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/books",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\": \"Dune\", "
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('JSON d\\'erreur du contrat', () => { pm.expect(pm.response.json()).to.have.all.keys('status', 'error', 'message', 'timestamp'); pm.expect(pm.response.json().message).to.eql(\"Le corps de la requête n'est pas un JSON valide\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /api/themes",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/themes",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Science-fiction', () => pm.expect(pm.response.json().map(t => t.name)).to.include('Science-fiction'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /api/themes nouveau",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/themes",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"Thème Postman {{$timestamp}}\"}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "pm.test('Location /api/themes/{id}', () => pm.expect(pm.response.headers.get('Location')).to.eql('/api/themes/' + pm.response.json().id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /api/themes nom existant",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/themes",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"Science-fiction\"}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 Conflict', () => pm.response.to.have.status(409));",
+                  "pm.test('JSON d\\'erreur du contrat', () => { pm.expect(pm.response.json()).to.have.all.keys('status', 'error', 'message', 'timestamp'); pm.expect(pm.response.json().message).to.eql(\"Le thème existe déjà : Science-fiction\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /api/authors",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/authors",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Frank Herbert et Isaac Asimov', () => pm.expect(pm.response.json().map(a => a.name)).to.include.members(['Frank Herbert', 'Isaac Asimov']));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /api/authors",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/authors",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"Auteur Postman {{$timestamp}}\"}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "pm.test('auteur créé', () => pm.expect(pm.response.json().name).to.match(/^Auteur Postman/));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DELETE /api/books/{bookId}",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/books/{{bookId}}",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204 No Content', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /api/books/{bookId} après suppression",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/books/{{bookId}}",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 Not Found', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Règles d'accès",
+      "item": [
+        {
+          "name": "POST /api/books sans token",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/books",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\": \"Sans token\", \"publicationYear\": 2000, \"authorId\": 1, \"themeId\": 1}"
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));",
+                  "pm.test('message JSON', () => pm.expect(pm.response.json().message).to.eql('Authentification requise'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /api/books avec le token de reader",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/books",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\": \"Livre de reader\", \"publicationYear\": 2020, \"authorId\": 2, \"themeId\": 1}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{readerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('readerBookId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DELETE /api/books/{readerBookId} avec le token de reader",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/books/{{readerBookId}}",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{readerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403 Forbidden', () => pm.response.to.have.status(403));",
+                  "pm.test('message JSON', () => pm.expect(pm.response.json().message).to.eql('Accès interdit'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DELETE /api/books/{readerBookId} avec le token de admin",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/books/{{readerBookId}}",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204 No Content', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /api/books avec un token modifié",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Modifie un caractère au milieu de la signature : le serveur doit refuser le token.",
+                  "// (Pas le dernier caractère : en base64url, il porte des bits de remplissage ignorés au décodage.)",
+                  "const token = pm.collectionVariables.get('adminToken');",
+                  "const i = token.lastIndexOf('.') + 10;",
+                  "const changed = token[i] === 'A' ? 'B' : 'A';",
+                  "pm.collectionVariables.set('forgedToken', token.slice(0, i) + changed + token.slice(i + 1));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/books",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\": \"Token modifi\\u00e9\", \"publicationYear\": 2000, \"authorId\": 1, \"themeId\": 1}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{forgedToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /api/books sans token",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/books",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK — la lecture reste publique', () => pm.response.to.have.status(200));"
                 ]
               }
             }

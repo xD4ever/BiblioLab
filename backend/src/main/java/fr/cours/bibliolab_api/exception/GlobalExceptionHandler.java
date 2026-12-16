@@ -1,0 +1,92 @@
+package fr.cours.bibliolab_api.exception;
+
+import fr.cours.bibliolab_api.dto.ApiError;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.validation.FieldError;
+import org.springframework.web.ErrorResponse;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+
+import java.time.Instant;
+import java.util.Comparator;
+import java.util.stream.Collectors;
+
+/**
+ * Le Service lève une exception métier ; seul ce gestionnaire décide du code HTTP.
+ * Toutes les erreurs ont le même format JSON (ApiError), sans trace Java.
+ */
+@Slf4j
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+    @ExceptionHandler(ResourceNotFoundException.class)
+    public ResponseEntity<ApiError> handleNotFound(ResourceNotFoundException ex) {
+        return build(HttpStatus.NOT_FOUND, ex.getMessage());
+    }
+
+    @ExceptionHandler(DuplicateResourceException.class)
+    public ResponseEntity<ApiError> handleDuplicate(DuplicateResourceException ex) {
+        return build(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    /** Identifiants de connexion invalides (étape M). */
+    @ExceptionHandler(BadCredentialsException.class)
+    public ResponseEntity<ApiError> handleBadCredentials(BadCredentialsException ex) {
+        return build(HttpStatus.UNAUTHORIZED, ex.getMessage());
+    }
+
+    /** Rôle insuffisant détecté dans un contrôleur (par exemple avec @PreAuthorize). */
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ApiError> handleAccessDenied(AccessDeniedException ex) {
+        return build(HttpStatus.FORBIDDEN, "Accès interdit");
+    }
+
+    /** Échec d'une annotation de validation (@NotBlank, @Size…) sur le DTO : « champ : message ; … ». */
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ApiError> handleValidation(MethodArgumentNotValidException ex) {
+        String message = ex.getBindingResult().getFieldErrors().stream()
+                .sorted(Comparator.comparing(FieldError::getField))
+                .map(error -> error.getField() + " : " + error.getDefaultMessage())
+                .collect(Collectors.joining(" ; "));
+        return build(HttpStatus.BAD_REQUEST, message);
+    }
+
+    /** Corps de requête absent ou JSON mal formé. */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiError> handleUnreadableBody(HttpMessageNotReadableException ex) {
+        return build(HttpStatus.BAD_REQUEST, "Le corps de la requête n'est pas un JSON valide");
+    }
+
+    /** Paramètre d'URL du mauvais type, par exemple /api/books/abc ou ?themeId=abc. */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiError> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+        return build(HttpStatus.BAD_REQUEST, "Paramètre invalide : " + ex.getName());
+    }
+
+    /**
+     * Toute autre erreur. Les erreurs de Spring qui portent déjà leur code (route inconnue → 404,
+     * méthode non supportée → 405…) le conservent ; le reste devient un 500 générique,
+     * détaillé dans les journaux du serveur mais jamais dans la réponse.
+     */
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ApiError> handleUnexpected(Exception ex) {
+        if (ex instanceof ErrorResponse errorResponse) {
+            HttpStatus status = HttpStatus.valueOf(errorResponse.getStatusCode().value());
+            return build(status, status.getReasonPhrase());
+        }
+        log.error("Erreur inattendue", ex);
+        return build(HttpStatus.INTERNAL_SERVER_ERROR, "Une erreur interne est survenue");
+    }
+
+    private ResponseEntity<ApiError> build(HttpStatus status, String message) {
+        ApiError body = new ApiError(status.value(), status.getReasonPhrase(), message, Instant.now());
+        return ResponseEntity.status(status).body(body);
+    }
+}
