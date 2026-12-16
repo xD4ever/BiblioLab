@@ -1,7 +1,154 @@
 # BiblioLab
 
-Application full-stack d'initiation : un catalogue de livres, du navigateur jusqu'à une base PostgreSQL.
+Application full-stack d'initiation : un catalogue de livres, du navigateur jusqu'à une vraie base PostgreSQL.
+Chaque livre possède un titre, une année de publication, un auteur et un thème.
 
-- Frontend : Vue 3 + Vuetify
-- Backend : API REST Java / Spring Boot (Maven)
-- Base de données : PostgreSQL
+```
+Navigateur ── Vue 3 + Vuetify ──HTTP + JSON──▶ API Spring Boot ──JPA / Hibernate──▶ PostgreSQL
+```
+
+## Le besoin
+
+> **User story** — En tant que lecteur, je veux consulter un catalogue de livres avec leur auteur et leur thème
+> afin de découvrir rapidement les ouvrages disponibles.
+
+> **User story 2 (phase 2)** — En tant qu'administrateur, je veux me connecter avec mon identifiant afin de créer,
+> modifier ou supprimer des livres, sans que les simples visiteurs puissent le faire.
+
+Comportement attendu :
+
+- À l'ouverture, la page affiche le titre « Catalogue BiblioLab ».
+- Pendant l'appel API, un indicateur de chargement est visible.
+- Quand les données arrivent, chaque livre affiche son titre, son année, son auteur et son thème.
+- Si l'API est indisponible, un message d'erreur compréhensible est affiché.
+- Si la liste est vide, l'écran indique qu'aucun livre n'est disponible.
+
+Documents : [wireframe](docs/wireframe.svg) · [architecture et modèle de données](docs/architecture.md)
+· [découpage Jira](docs/jira-tickets.md) · [collection Postman](docs/postman/BiblioLab.postman_collection.json)
+
+## Technologies
+
+| Partie | Technologie |
+|---|---|
+| Frontend | Vue 3 + Vuetify 4 (Vite), JavaScript |
+| Backend | Java 25, Spring Boot 4.2, Maven (wrapper `mvnw`), Spring Data JPA, Spring Security, springdoc (Swagger) |
+| Base de données | PostgreSQL |
+| Outils | pgAdmin, Postman, Git / GitHub, Jira (clé LIB) |
+
+## Organisation du dépôt
+
+```
+bibliolab/
+├── backend/              projet Spring Boot (groupe fr.cours, artifact bibliolab-api)
+├── bibliolab-frontend/   projet Vue + Vuetify
+├── database/             01-create-and-seed.sql, verify-relations.sql
+├── docs/                 wireframe, architecture, tickets Jira, collection Postman
+├── .github/
+│   └── pull_request_template.md
+├── .gitignore
+└── README.md
+```
+
+## Installation et lancement
+
+### Prérequis
+
+Node.js 24 LTS (ou 22.18+), JDK 25, PostgreSQL et pgAdmin, Git.
+Vérifier dans un terminal : `node --version`, `npm --version`, `java -version`, `git --version`.
+
+### 1. Base de données
+
+1. Dans pgAdmin, créer une base vide nommée **`bibliolab`**.
+2. Ouvrir le Query Tool sur cette base et exécuter [`database/01-create-and-seed.sql`](database/01-create-and-seed.sql).
+3. Exécuter [`database/verify-relations.sql`](database/verify-relations.sql) : deux lignes attendues,
+   Dune / Frank Herbert / Science-fiction et Fondation / Isaac Asimov / Science-fiction.
+
+### 2. Backend
+
+`application.properties` est versionné **sans aucune valeur** : les identifiants de la base viennent du profil `local`.
+
+1. Copier `backend/src/main/resources/application-local.properties.example`
+   en `application-local.properties` (même dossier ; ce fichier est ignoré par Git).
+2. Y renseigner l'URL, l'utilisateur et le mot de passe PostgreSQL.
+3. Lancer, dans le dossier `backend/` :
+
+   ```bash
+   mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local"      # Windows PowerShell
+   ./mvnw spring-boot:run -Dspring-boot.run.profiles=local          # macOS / Linux
+   ```
+
+4. Vérifier :
+   - <http://localhost:8080/api/hello> → `Hello BiblioLab`
+   - <http://localhost:8080/api/books> → Dune et Fondation au format du contrat ci-dessous
+   - <http://localhost:8080/swagger-ui.html> → documentation OpenAPI
+
+Si le port 8080 est déjà utilisé, ajouter `server.port=8081` dans `application-local.properties`.
+
+### 3. Frontend
+
+Dans le dossier `bibliolab-frontend/` :
+
+```bash
+npm install
+npm run dev
+```
+
+Ouvrir l'URL affichée par Vite (<http://localhost:3000>). Le catalogue appelle `http://localhost:8080/api`.
+Si l'API tourne sur un autre port, créer `bibliolab-frontend/.env.local` (ignoré par Git) :
+
+```
+VITE_API_URL=http://localhost:8081/api
+```
+
+## Contrat de l'API
+
+`GET /api/books` renvoie une liste JSON. `authorName` et `themeName` sont obtenus en reliant les tables
+`author` et `theme` ; ils ne sont pas stockés dans `book`. **Ne pas renommer les champs.**
+
+```json
+[
+  {
+    "id": 1,
+    "title": "Dune",
+    "publicationYear": 1965,
+    "authorId": 1,
+    "authorName": "Frank Herbert",
+    "themeId": 1,
+    "themeName": "Science-fiction"
+  }
+]
+```
+
+| SQL | Java / JSON |
+|---|---|
+| `publication_year` | `publicationYear` |
+| `author_id` | `authorId` |
+| `theme_id` | `themeId` |
+
+## Tests manuels
+
+Importer [`docs/postman/BiblioLab.postman_collection.json`](docs/postman/BiblioLab.postman_collection.json) dans Postman.
+Chaque requête vérifie automatiquement le code HTTP et le contenu (onglet *Test Results*).
+La variable de collection `baseUrl` vaut `http://localhost:8080` ; l'adapter si besoin.
+
+| Requête | Résultat attendu |
+|---|---|
+| `GET /api/hello` | 200 et `Hello BiblioLab` |
+| `GET /api/books` | 200, Dune et Fondation avec auteur et thème |
+
+## Dépannage rapide
+
+| Symptôme | Piste de vérification |
+|---|---|
+| Frontend : « Impossible de charger le catalogue. » | Backend démarré ? URL de l'API correcte (`VITE_API_URL`) ? |
+| `Could not resolve placeholder 'SPRING_DATASOURCE_URL'` | Lancer avec le profil `local` et vérifier `application-local.properties` |
+| `password authentication failed` | Vérifier l'utilisateur et le mot de passe PostgreSQL du profil local |
+| `relation … does not exist` | Le script `database/01-create-and-seed.sql` n'a pas été exécuté dans la base `bibliolab` |
+| `Schema-validation: …` au démarrage | Comparer les entités (`@Column`) et le schéma SQL ; ne pas remplacer `validate` par `update` |
+
+## Workflow Git
+
+- `main` : versions livrées ; `develop` : intégration. Les deux sont protégées : jamais de push direct.
+- Une branche courte par ticket, créée depuis `develop` : `feat/LIB-04-list-books`, `refactor/LIB-08-lombok`, `test/LIB-13-unit-tests`.
+- Commits au format `type(ticket): description` : `feat(LIB-04): expose books endpoint`.
+- Pull Request vers `develop` (modèle dans `.github/`), relue par au moins une personne ; livraison par une PR `develop` → `main`.
