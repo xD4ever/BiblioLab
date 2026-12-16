@@ -1,0 +1,11 @@
+# Modèle du profil local. Copier ce fichier en application-local.properties (ignoré par Git),
+# remplacer les valeurs factices, puis lancer avec le profil local :
+#   mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local"      (Windows PowerShell)
+#   ./mvnw spring-boot:run -Dspring-boot.run.profiles=local          (macOS / Linux)
+
+SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/bibliolab
+SPRING_DATASOURCE_USERNAME=<utilisateur_postgresql>
+SPRING_DATASOURCE_PASSWORD=<mot_de_passe_postgresql>
+
+# Facultatif : changer le port si 8080 est déjà utilisé sur votre poste.
+# server.port=8081
