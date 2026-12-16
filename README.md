@@ -241,7 +241,7 @@ le code HTTP et le contenu (onglet *Test Results*). La variable de collection `b
 |---|---|
 | 1. Socle | `GET /api/hello`, `GET /api/books` au format du contrat |
 | 2. Connexion (JWT) | Login admin et reader (200 + token), mauvais mot de passe (401), identifiant vide (400) |
-| 3. CRUD et erreurs | Filtre par thème, détail, 404 « Livre introuvable : 99 », création (201 + `Location`), modification, 400 (titre vide, année négative, JSON mal formé), 404 auteur inconnu, 409 thème existant, suppression (204 puis 404) |
+| 3. CRUD et erreurs | Filtre par thème, détail, 404 « Livre introuvable : 99 », création (201 + `Location`), modification, 400 (titre vide, année négative, décimale ou future, JSON mal formé), 404 auteur inconnu, 409 thème existant, suppression (204 puis 404) |
 | 4. Règles d'accès | POST sans token → 401 ; DELETE avec reader → 403 ; DELETE avec admin → 204 ; token modifié → 401 ; GET sans token → 200 |
 
 En ligne de commande : `npx newman run docs/postman/BiblioLab.postman_collection.json --env-var baseUrl=http://localhost:8080`.

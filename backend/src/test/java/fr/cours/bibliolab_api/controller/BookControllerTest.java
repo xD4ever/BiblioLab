@@ -13,6 +13,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import java.time.Year;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -123,6 +124,59 @@ class BookControllerTest {
                         """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("publicationYear : L'année doit être positive"));
+    }
+
+    @Test
+    void create_decimalYear_returns400AndDoesNotCallService() throws Exception {
+        mockMvc.perform(post("/api/books").contentType(APPLICATION_JSON).content("""
+                        {"title": "Dune", "publicationYear": 1965.5, "authorId": 1, "themeId": 1}
+                        """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message")
+                        .value("publicationYear : L'année doit être un nombre entier, sans point ni virgule"));
+
+        verifyNoInteractions(bookService);
+    }
+
+    @Test
+    void create_yearAsText_returns400() throws Exception {
+        mockMvc.perform(post("/api/books").contentType(APPLICATION_JSON).content("""
+                        {"title": "Dune", "publicationYear": "19,65", "authorId": 1, "themeId": 1}
+                        """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message")
+                        .value("publicationYear : L'année doit être un nombre entier, sans point ni virgule"));
+
+        verifyNoInteractions(bookService);
+    }
+
+    @Test
+    void create_futureYear_returns400() throws Exception {
+        int nextYear = Year.now().getValue() + 1;
+
+        mockMvc.perform(post("/api/books").contentType(APPLICATION_JSON).content("""
+                        {"title": "Dune", "publicationYear": %d, "authorId": 1, "themeId": 1}
+                        """.formatted(nextYear)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message")
+                        .value("publicationYear : L'année ne peut pas dépasser l'année en cours"));
+
+        verifyNoInteractions(bookService);
+    }
+
+    @Test
+    void create_currentYear_returns201() throws Exception {
+        int currentYear = Year.now().getValue();
+        BookResponse created = BookResponse.builder()
+                .id(4L).title("Nouveauté").publicationYear(currentYear)
+                .authorId(1L).authorName("Frank Herbert").themeId(1L).themeName("Science-fiction")
+                .build();
+        when(bookService.create(any(BookRequest.class))).thenReturn(created);
+
+        mockMvc.perform(post("/api/books").contentType(APPLICATION_JSON).content("""
+                        {"title": "Nouveauté", "publicationYear": %d, "authorId": 1, "themeId": 1}
+                        """.formatted(currentYear)))
+                .andExpect(status().isCreated());
     }
 
     @Test
