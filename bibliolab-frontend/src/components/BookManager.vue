@@ -1,6 +1,7 @@
 <script setup>
   import { computed, onMounted, ref, watch } from 'vue'
   import { apiFetch, errorMessage } from '../api'
+  import { usePagedBooks } from '../composables/usePagedBooks'
   import BookFormDialog from './BookFormDialog.vue'
 
   // isAdmin : seul le rôle ADMIN voit « Modifier » et « Supprimer » ; un lecteur (USER) peut seulement ajouter.
@@ -10,37 +11,23 @@
   // Filtre par thème, partagé avec l'écran Thèmes (« Voir les livres »).
   const themeId = defineModel('themeId', { type: Number, default: null })
 
-  const books = ref([])
   const authors = ref([])
   const themes = ref([])
-  const loading = ref(true)
-  const error = ref('')
   const actionError = ref('')
   const titleFilter = ref('')
   const dialogOpen = ref(false)
   const editedBook = ref(null)
 
+  // Livres chargés page par page ; le thème et le texte sont filtrés par l'API, sur tout le catalogue.
+  const {
+    books, page, totalPages, totalElements, loading, error,
+    load: loadBooks, reloadFromFirstPage, reloadAfterDelete, onSearchInput,
+  } = usePagedBooks(() => ({ themeId: themeId.value, search: titleFilter.value }))
+
   const themeOptions = computed(() => [
     { title: 'Tous', value: null },
     ...themes.value.map(theme => ({ title: theme.name, value: theme.id })),
   ])
-
-  const visibleBooks = computed(() => {
-    const query = (titleFilter.value ?? '').trim().toLowerCase()
-    return query ? books.value.filter(book => book.title.toLowerCase().includes(query)) : books.value
-  })
-
-  async function loadBooks () {
-    loading.value = true
-    error.value = ''
-    try {
-      books.value = await apiFetch(themeId.value ? `/books?themeId=${themeId.value}` : '/books')
-    } catch {
-      error.value = 'Impossible de charger le catalogue.'
-    } finally {
-      loading.value = false
-    }
-  }
 
   // Auteurs et thèmes alimentent le filtre et les listes du formulaire.
   async function loadReferences () {
@@ -61,13 +48,14 @@
     actionError.value = ''
     try {
       await apiFetch(`/books/${book.id}`, { method: 'DELETE' })
-      await loadBooks()
+      reloadAfterDelete()
     } catch (e) {
       actionError.value = errorMessage(e)
     }
   }
 
-  watch(themeId, loadBooks)
+  watch(themeId, reloadFromFirstPage)
+  watch(titleFilter, onSearchInput)
   onMounted(() => Promise.all([loadBooks(), loadReferences()]))
 </script>
 
@@ -85,7 +73,7 @@
         clearable
         density="compact"
         hide-details
-        placeholder="Filtrer par titre..."
+        placeholder="Filtrer par titre ou auteur..."
         variant="outlined"
       />
       <v-select
@@ -99,7 +87,7 @@
         <template #selection="{ item }">Thème : {{ item.title }}</template>
       </v-select>
       <v-chip label variant="tonal">
-        {{ visibleBooks.length }} résultat{{ visibleBooks.length > 1 ? 's' : '' }}
+        {{ totalElements }} résultat{{ totalElements > 1 ? 's' : '' }}
       </v-chip>
     </div>
 
@@ -115,14 +103,14 @@
       {{ actionError }}
     </v-alert>
 
-    <v-progress-linear v-if="loading" color="primary" indeterminate />
-    <v-alert v-else-if="error" density="compact" type="error" variant="tonal">{{ error }}</v-alert>
-    <v-alert v-else-if="visibleBooks.length === 0" density="compact" type="info" variant="tonal">
+    <v-progress-linear v-if="loading" class="mb-3" color="primary" indeterminate />
+    <v-alert v-if="error" density="compact" type="error" variant="tonal">{{ error }}</v-alert>
+    <v-alert v-else-if="!loading && totalElements === 0" density="compact" type="info" variant="tonal">
       Aucun livre ne correspond à ces filtres.
     </v-alert>
-    <div v-else class="d-flex flex-column ga-3">
+    <div v-else-if="books.length > 0" class="d-flex flex-column ga-3">
       <v-card
-        v-for="book in visibleBooks"
+        v-for="book in books"
         :key="book.id"
         class="d-flex align-center flex-wrap ga-3 pa-4"
         rounded="lg"
@@ -140,6 +128,16 @@
           <v-btn color="error" size="small" variant="outlined" @click="remove(book)">Supprimer</v-btn>
         </template>
       </v-card>
+
+      <v-pagination
+        v-if="totalPages > 1"
+        v-model="page"
+        class="mt-2"
+        density="comfortable"
+        :disabled="loading"
+        :length="totalPages"
+        total-visible="7"
+      />
     </div>
 
     <BookFormDialog

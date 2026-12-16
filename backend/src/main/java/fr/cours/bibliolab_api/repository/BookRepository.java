@@ -1,24 +1,27 @@
 package fr.cours.bibliolab_api.repository;
 
 import fr.cours.bibliolab_api.entity.Book;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
-import java.util.List;
 import java.util.Optional;
 
 /**
- * Spring Data fabrique les requêtes à partir du nom des méthodes : findByThemeId traverse la relation theme.
+ * JpaSpecificationExecutor ajoute findAll(Specification, Pageable) : filtres (BookSpecifications) + pagination.
+ * Pageable devient « LIMIT / OFFSET » et « ORDER BY » en SQL ; Spring Data lance aussi un COUNT pour le total.
  * @EntityGraph charge l'auteur et le thème dans la même requête SQL (évite le problème « N+1 »).
  */
-public interface BookRepository extends JpaRepository<Book, Long> {
+public interface BookRepository extends JpaRepository<Book, Long>, JpaSpecificationExecutor<Book> {
 
+    @Override
     @EntityGraph(attributePaths = {"author", "theme"})
-    List<Book> findAll();
+    Page<Book> findAll(Specification<Book> spec, Pageable pageable);
 
-    @EntityGraph(attributePaths = {"author", "theme"})
-    List<Book> findByThemeId(Long themeId);
-
+    @Override
     @EntityGraph(attributePaths = {"author", "theme"})
     Optional<Book> findById(Long id);
 }

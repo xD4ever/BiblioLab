@@ -2,6 +2,7 @@ package fr.cours.bibliolab_api.controller;
 
 import fr.cours.bibliolab_api.dto.BookRequest;
 import fr.cours.bibliolab_api.dto.BookResponse;
+import fr.cours.bibliolab_api.entity.Book;
 import fr.cours.bibliolab_api.exception.GlobalExceptionHandler;
 import fr.cours.bibliolab_api.exception.ResourceNotFoundException;
 import fr.cours.bibliolab_api.service.BookService;
@@ -10,12 +11,22 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.core.TypeInformation;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.core.PropertyReferenceException;
+import org.springframework.data.web.PageableHandlerMethodArgumentResolver;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -48,33 +59,80 @@ class BookControllerTest {
 
     @BeforeEach
     void setUp() {
+        // En standalone, Spring Boot ne configure rien : on déclare le résolveur de Pageable
+        // avec la même limite que application.properties (spring.data.web.pageable.max-page-size).
+        PageableHandlerMethodArgumentResolver pageableResolver = new PageableHandlerMethodArgumentResolver();
+        pageableResolver.setMaxPageSize(50);
+
         mockMvc = MockMvcBuilders.standaloneSetup(new BookController(bookService))
                 .setControllerAdvice(new GlobalExceptionHandler())
+                .setCustomArgumentResolvers(pageableResolver)
                 .build();
     }
 
     @Test
-    void getBooks_returns200AndJsonContract() throws Exception {
-        when(bookService.findAll(null)).thenReturn(List.of(DUNE));
+    void getBooks_returns200AndPagedJsonContract() throws Exception {
+        when(bookService.findAll(isNull(), isNull(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(DUNE), PageRequest.of(0, 10), 1));
 
         mockMvc.perform(get("/api/books"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value(1))
-                .andExpect(jsonPath("$[0].title").value("Dune"))
-                .andExpect(jsonPath("$[0].publicationYear").value(1965))
-                .andExpect(jsonPath("$[0].authorId").value(1))
-                .andExpect(jsonPath("$[0].authorName").value("Frank Herbert"))
-                .andExpect(jsonPath("$[0].themeId").value(1))
-                .andExpect(jsonPath("$[0].themeName").value("Science-fiction"));
+                .andExpect(jsonPath("$.content[0].id").value(1))
+                .andExpect(jsonPath("$.content[0].title").value("Dune"))
+                .andExpect(jsonPath("$.content[0].publicationYear").value(1965))
+                .andExpect(jsonPath("$.content[0].authorId").value(1))
+                .andExpect(jsonPath("$.content[0].authorName").value("Frank Herbert"))
+                .andExpect(jsonPath("$.content[0].themeId").value(1))
+                .andExpect(jsonPath("$.content[0].themeName").value("Science-fiction"))
+                .andExpect(jsonPath("$.page.size").value(10))
+                .andExpect(jsonPath("$.page.number").value(0))
+                .andExpect(jsonPath("$.page.totalElements").value(1))
+                .andExpect(jsonPath("$.page.totalPages").value(1));
     }
 
     @Test
-    void getBooks_withThemeId_passesFilterToService() throws Exception {
-        when(bookService.findAll(1L)).thenReturn(List.of(DUNE));
+    void getBooks_withoutParams_usesFirstPageOfTenSortedById() throws Exception {
+        when(bookService.findAll(isNull(), isNull(), any(Pageable.class))).thenReturn(Page.empty());
 
-        mockMvc.perform(get("/api/books").param("themeId", "1"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1));
+        mockMvc.perform(get("/api/books"))
+                .andExpect(status().isOk());
+
+        verify(bookService).findAll(null, null, PageRequest.of(0, 10, Sort.by("id")));
+    }
+
+    @Test
+    void getBooks_withParams_passesFiltersAndPageToService() throws Exception {
+        when(bookService.findAll(eq(1L), eq("dune"), any(Pageable.class))).thenReturn(Page.empty());
+
+        mockMvc.perform(get("/api/books")
+                        .param("themeId", "1")
+                        .param("search", "dune")
+                        .param("page", "2")
+                        .param("size", "5")
+                        .param("sort", "title,desc"))
+                .andExpect(status().isOk());
+
+        verify(bookService).findAll(1L, "dune", PageRequest.of(2, 5, Sort.by(Sort.Direction.DESC, "title")));
+    }
+
+    @Test
+    void getBooks_sizeAboveMaximum_isCappedAt50() throws Exception {
+        when(bookService.findAll(isNull(), isNull(), any(Pageable.class))).thenReturn(Page.empty());
+
+        mockMvc.perform(get("/api/books").param("size", "1000"))
+                .andExpect(status().isOk());
+
+        verify(bookService).findAll(null, null, PageRequest.of(0, 50, Sort.by("id")));
+    }
+
+    @Test
+    void getBooks_unknownSortProperty_returns400() throws Exception {
+        when(bookService.findAll(isNull(), isNull(), any(Pageable.class)))
+                .thenThrow(new PropertyReferenceException("prix", TypeInformation.of(Book.class), List.of()));
+
+        mockMvc.perform(get("/api/books").param("sort", "prix"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Paramètre invalide : sort (champ inconnu : prix)"));
     }
 
     @Test

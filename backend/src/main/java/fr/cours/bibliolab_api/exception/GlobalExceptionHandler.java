@@ -2,6 +2,7 @@ package fr.cours.bibliolab_api.exception;
 
 import fr.cours.bibliolab_api.dto.ApiError;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.core.PropertyReferenceException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -62,6 +63,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ApiError> handleUnreadableBody(HttpMessageNotReadableException ex) {
         return build(HttpStatus.BAD_REQUEST, "Le corps de la requête n'est pas un JSON valide");
+    }
+
+    /** Tri sur un champ qui n'existe pas, par exemple GET /api/books?sort=prix. */
+    @ExceptionHandler(PropertyReferenceException.class)
+    public ResponseEntity<ApiError> handleUnknownSortProperty(PropertyReferenceException ex) {
+        return build(HttpStatus.BAD_REQUEST, "Paramètre invalide : sort (champ inconnu : " + ex.getPropertyName() + ")");
     }
 
     /** Paramètre d'URL du mauvais type, par exemple /api/books/abc ou ?themeId=abc. */

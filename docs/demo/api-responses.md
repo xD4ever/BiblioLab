@@ -9,27 +9,105 @@ et `database/02-auth.sql`. Les tokens sont tronqués. Aucune de ces requêtes ne
 GET /api/books
 ```
 
+Réponse : **HTTP 200** — une page de 10 livres au plus, triés par `id`.
+
+```json
+{
+  "content": [
+    {
+      "id": 1,
+      "title": "Dune",
+      "publicationYear": 1965,
+      "authorId": 1,
+      "authorName": "Frank Herbert",
+      "themeId": 1,
+      "themeName": "Science-fiction"
+    },
+    {
+      "id": 2,
+      "title": "Fondation",
+      "publicationYear": 1951,
+      "authorId": 2,
+      "authorName": "Isaac Asimov",
+      "themeId": 1,
+      "themeName": "Science-fiction"
+    }
+  ],
+  "page": {
+    "size": 10,
+    "number": 0,
+    "totalElements": 2,
+    "totalPages": 1
+  }
+}
+```
+
+### Deuxième page, un livre par page
+
+```http
+GET /api/books?size=1&page=1
+```
+
+Réponse : **HTTP 200**
+
+```json
+{
+  "content": [
+    {
+      "id": 2,
+      "title": "Fondation",
+      "publicationYear": 1951,
+      "authorId": 2,
+      "authorName": "Isaac Asimov",
+      "themeId": 1,
+      "themeName": "Science-fiction"
+    }
+  ],
+  "page": {
+    "size": 1,
+    "number": 1,
+    "totalElements": 2,
+    "totalPages": 2
+  }
+}
+```
+
+### Tri sur un champ inconnu (400)
+
+```http
+GET /api/books?sort=prix
+```
+
+Réponse : **HTTP 400**
+
+```json
+{
+  "status": 400,
+  "error": "Bad Request",
+  "message": "Paramètre invalide : sort (champ inconnu : prix)",
+  "timestamp": "2026-12-16T14:12:37.882314800Z"
+}
+```
+
+## Auteurs
+
+```http
+GET /api/authors
+```
+
 Réponse : **HTTP 200**
 
 ```json
 [
   {
     "id": 1,
-    "title": "Dune",
-    "publicationYear": 1965,
-    "authorId": 1,
-    "authorName": "Frank Herbert",
-    "themeId": 1,
-    "themeName": "Science-fiction"
+    "name": "Frank Herbert",
+    "bookCount": 1
   },
   {
     "id": 2,
-    "title": "Fondation",
-    "publicationYear": 1951,
-    "authorId": 2,
-    "authorName": "Isaac Asimov",
-    "themeId": 1,
-    "themeName": "Science-fiction"
+    "name": "Isaac Asimov",
+    "bookCount": 1
   }
 ]
 ```

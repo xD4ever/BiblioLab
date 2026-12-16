@@ -19,9 +19,7 @@ public class AuthorService {
     private final AuthorRepository authorRepository;
 
     public List<AuthorResponse> findAll() {
-        return authorRepository.findAll().stream()
-                .map(author -> new AuthorResponse(author.getId(), author.getName()))
-                .toList();
+        return authorRepository.findAllWithBookCount();
     }
 
     @Transactional
@@ -29,6 +27,7 @@ public class AuthorService {
         Author author = new Author();
         author.setName(request.name().trim());
         Author saved = authorRepository.save(author);
-        return new AuthorResponse(saved.getId(), saved.getName());
+        // Un auteur qui vient d'être créé n'a encore aucun livre.
+        return new AuthorResponse(saved.getId(), saved.getName(), 0);
     }
 }

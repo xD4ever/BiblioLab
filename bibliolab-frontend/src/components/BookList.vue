@@ -1,31 +1,16 @@
 <script setup>
-  import { computed, onMounted, ref } from 'vue'
-  import { apiFetch } from '../api'
+  import { onMounted, ref, watch } from 'vue'
+  import { usePagedBooks } from '../composables/usePagedBooks'
 
-  const books = ref([])
-  const loading = ref(true)
-  const error = ref('')
   const search = ref('')
 
-  // Recherche locale sur le titre et l'auteur : le catalogue est déjà chargé en entier.
-  const visibleBooks = computed(() => {
-    const query = (search.value ?? '').trim().toLowerCase()
-    if (!query) return books.value
-    return books.value.filter(book =>
-      book.title.toLowerCase().includes(query) || book.authorName.toLowerCase().includes(query))
-  })
+  // Le catalogue est chargé page par page : la recherche (titre ou auteur) est faite par l'API,
+  // sur tous les livres, et pas seulement sur la page affichée.
+  const { books, page, totalPages, totalElements, loading, error, appliedSearch, load, onSearchInput }
+    = usePagedBooks(() => ({ search: search.value }))
 
-  // Chargement une seule fois, à l'ouverture de la page.
-  // L'utilitaire commun gère l'URL de l'API et le token.
-  onMounted(async () => {
-    try {
-      books.value = await apiFetch('/books')
-    } catch {
-      error.value = 'Impossible de charger le catalogue.'
-    } finally {
-      loading.value = false
-    }
-  })
+  watch(search, onSearchInput)
+  onMounted(load)
 </script>
 
 <template>
@@ -43,9 +28,9 @@
       />
     </div>
 
-    <v-progress-linear v-if="loading" color="primary" indeterminate />
+    <v-progress-linear v-if="loading" class="mb-3" color="primary" indeterminate />
     <v-alert
-      v-else-if="error"
+      v-if="error"
       border="start"
       density="compact"
       type="error"
@@ -53,27 +38,45 @@
     >
       API indisponible : « {{ error }} »
     </v-alert>
-    <v-alert
-      v-else-if="books.length === 0"
-      border="start"
-      density="compact"
-      type="info"
-      variant="tonal"
-    >
-      Catalogue vide : « Aucun livre n'est disponible pour le moment. »
-    </v-alert>
-    <p v-else-if="visibleBooks.length === 0" class="text-medium-emphasis">
-      Aucun livre ne correspond à « {{ search }} ».
-    </p>
-    <v-row v-else>
-      <v-col v-for="book in visibleBooks" :key="book.id" cols="12" sm="6">
-        <v-card class="pa-4" height="100%" rounded="lg" variant="outlined">
-          <div class="book-title">{{ book.title }}</div>
-          <div class="book-meta">{{ book.authorName }} · {{ book.publicationYear }}</div>
-          <v-chip class="mt-3" color="primary" size="small" variant="tonal">{{ book.themeName }}</v-chip>
-        </v-card>
-      </v-col>
-    </v-row>
+    <template v-else-if="!loading && totalElements === 0">
+      <p v-if="appliedSearch" class="text-medium-emphasis">
+        Aucun livre ne correspond à « {{ appliedSearch }} ».
+      </p>
+      <v-alert
+        v-else
+        border="start"
+        density="compact"
+        type="info"
+        variant="tonal"
+      >
+        Catalogue vide : « Aucun livre n'est disponible pour le moment. »
+      </v-alert>
+    </template>
+    <template v-else-if="books.length > 0">
+      <v-row>
+        <v-col v-for="book in books" :key="book.id" cols="12" sm="6">
+          <v-card class="pa-4" height="100%" rounded="lg" variant="outlined">
+            <div class="book-title">{{ book.title }}</div>
+            <div class="book-meta">{{ book.authorName }} · {{ book.publicationYear }}</div>
+            <v-chip class="mt-3" color="primary" size="small" variant="tonal">{{ book.themeName }}</v-chip>
+          </v-card>
+        </v-col>
+      </v-row>
+
+      <div class="d-flex align-center justify-space-between flex-wrap ga-3 mt-4">
+        <span class="book-meta">
+          {{ totalElements }} livre{{ totalElements > 1 ? 's' : '' }} · page {{ page }} sur {{ totalPages }}
+        </span>
+        <v-pagination
+          v-if="totalPages > 1"
+          v-model="page"
+          density="comfortable"
+          :disabled="loading"
+          :length="totalPages"
+          total-visible="7"
+        />
+      </div>
+    </template>
   </section>
 </template>
 

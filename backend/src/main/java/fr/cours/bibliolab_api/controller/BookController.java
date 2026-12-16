@@ -5,6 +5,10 @@ import fr.cours.bibliolab_api.dto.BookResponse;
 import fr.cours.bibliolab_api.service.BookService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -19,7 +23,6 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
-import java.util.List;
 
 /**
  * Reçoit la requête, déclenche la validation (@Valid), délègue au Service et choisit le code de réponse.
@@ -30,12 +33,23 @@ import java.util.List;
 @RequiredArgsConstructor
 public class BookController {
 
+    /** Taille d'une page quand le client ne précise pas ?size (le maximum est fixé dans application.properties). */
+    public static final int DEFAULT_PAGE_SIZE = 10;
+
     private final BookService service;
 
-    /** GET /api/books (filtre facultatif ?themeId=1) → 200 */
+    /**
+     * GET /api/books → 200, une page de livres : { "content": [...], "page": { size, number, totalElements, totalPages } }.
+     * Paramètres facultatifs : ?page=0 (numérotée à partir de 0), ?size=10, ?sort=title,asc,
+     * ?themeId=1, ?search=dune (titre ou auteur). Spring construit le Pageable à partir de page, size et sort.
+     * PagedModel fixe un format JSON stable, au lieu de sérialiser l'objet Page interne de Spring Data.
+     */
     @GetMapping
-    public List<BookResponse> getBooks(@RequestParam(required = false) Long themeId) {
-        return service.findAll(themeId);
+    public PagedModel<BookResponse> getBooks(
+            @RequestParam(required = false) Long themeId,
+            @RequestParam(required = false) String search,
+            @ParameterObject @PageableDefault(size = DEFAULT_PAGE_SIZE, sort = "id") Pageable pageable) {
+        return new PagedModel<>(service.findAll(themeId, search, pageable));
     }
 
     /** GET /api/books/{id} → 200, 404 */

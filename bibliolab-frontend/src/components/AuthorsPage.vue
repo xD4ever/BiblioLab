@@ -3,7 +3,6 @@
   import { apiFetch, errorMessage } from '../api'
 
   const authors = ref([])
-  const bookCounts = ref({})
   const loading = ref(true)
   const error = ref('')
   const name = ref('')
@@ -14,13 +13,9 @@
     loading.value = true
     error.value = ''
     try {
-      const [authorList, books] = await Promise.all([apiFetch('/authors'), apiFetch('/books')])
-      authors.value = authorList
-      // « Ouvrages liés » : l'API n'a pas de compteur, on compte les livres déjà chargés.
-      bookCounts.value = books.reduce((counts, book) => {
-        counts[book.authorId] = (counts[book.authorId] ?? 0) + 1
-        return counts
-      }, {})
+      // « Ouvrages liés » : chaque auteur arrive avec son bookCount, compté par l'API.
+      // (GET /api/books étant paginé, le frontend ne voit plus tous les livres à la fois.)
+      authors.value = await apiFetch('/authors')
     } catch (e) {
       error.value = errorMessage(e)
     } finally {
@@ -71,7 +66,7 @@
             <td class="col-id">#{{ author.id }}</td>
             <td class="name">{{ author.name }}</td>
             <td class="col-side">
-              <v-chip size="x-small" variant="tonal">{{ plural(bookCounts[author.id] ?? 0) }}</v-chip>
+              <v-chip size="x-small" variant="tonal">{{ plural(author.bookCount) }}</v-chip>
             </td>
           </tr>
           <tr v-if="authors.length === 0">

@@ -69,7 +69,9 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('200 OK', () => pm.response.to.have.status(200));",
-                  "const books = pm.response.json();",
+                  "const body = pm.response.json();",
+                  "const books = body.content;",
+                  "pm.test('Page paginée : content + page', () => { pm.expect(body).to.have.all.keys('content', 'page'); pm.expect(body.page).to.have.all.keys('size', 'number', 'totalElements', 'totalPages'); pm.expect(body.page.number).to.eql(0); pm.expect(body.page.size).to.eql(10); });",
                   "pm.test('Dune et Fondation', () => pm.expect(books.map(b => b.title)).to.include.members(['Dune', 'Fondation']));",
                   "pm.test('Contrat JSON respecté', () => {",
                   "  const dune = books.find(b => b.title === 'Dune');",
@@ -238,8 +240,71 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('200 OK', () => pm.response.to.have.status(200));",
-                  "const books = pm.response.json();",
+                  "const books = pm.response.json().content;",
                   "pm.test('livres de science-fiction', () => { pm.expect(books.map(b => b.title)).to.include.members(['Dune', 'Fondation']); books.forEach(b => pm.expect(b.themeId).to.eql(1)); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /api/books?size=1&page=1",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/books?size=1&page=1",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Un seul livre : la 2e page de taille 1', () => { pm.expect(body.content).to.have.lengthOf(1); pm.expect(body.page.size).to.eql(1); pm.expect(body.page.number).to.eql(1); });",
+                  "pm.test('Le total compte tous les livres', () => { pm.expect(body.page.totalElements).to.be.at.least(2); pm.expect(body.page.totalPages).to.eql(body.page.totalElements); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /api/books?search=herbert",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/books?search=herbert",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const books = pm.response.json().content;",
+                  "pm.test('Recherche sur l\\'auteur, sans tenir compte des majuscules', () => { pm.expect(books.map(b => b.title)).to.include('Dune'); books.forEach(b => pm.expect((b.title + ' ' + b.authorName).toLowerCase()).to.include('herbert')); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /api/books?sort=prix",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/books?sort=prix",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('JSON d\\'erreur du contrat', () => { pm.expect(pm.response.json()).to.have.all.keys('status', 'error', 'message', 'timestamp'); pm.expect(pm.response.json().message).to.eql('Paramètre invalide : sort (champ inconnu : prix)'); });"
                 ]
               }
             }
@@ -634,7 +699,9 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('200 OK', () => pm.response.to.have.status(200));",
-                  "pm.test('Frank Herbert et Isaac Asimov', () => pm.expect(pm.response.json().map(a => a.name)).to.include.members(['Frank Herbert', 'Isaac Asimov']));"
+                  "const authors = pm.response.json();",
+                  "pm.test('Frank Herbert et Isaac Asimov', () => pm.expect(authors.map(a => a.name)).to.include.members(['Frank Herbert', 'Isaac Asimov']));",
+                  "pm.test('Nombre de livres par auteur', () => { const herbert = authors.find(a => a.name === 'Frank Herbert'); pm.expect(herbert).to.have.all.keys('id', 'name', 'bookCount'); pm.expect(herbert.bookCount).to.be.at.least(1); });"
                 ]
               }
             }

@@ -55,7 +55,7 @@ bibliolab/
 │       ├── configuration/         OpenApiConfiguration, SecurityConfiguration
 │       ├── controller/            HelloController, BookController, ThemeController, AuthorController, AuthController
 │       ├── service/               BookService, ThemeService, AuthorService, AuthService
-│       ├── repository/            BookRepository, AuthorRepository, ThemeRepository, UserRepository
+│       ├── repository/            BookRepository, BookSpecifications, AuthorRepository, ThemeRepository, UserRepository
 │       ├── entity/                Book, Author, Theme, AppUser
 │       ├── dto/                   BookRequest, BookResponse, ThemeRequest/Response, AuthorRequest/Response,
 │       │                          LoginRequest, LoginResponse, ApiError
@@ -63,7 +63,7 @@ bibliolab/
 │       ├── exception/             ResourceNotFoundException, DuplicateResourceException, GlobalExceptionHandler
 │       └── security/              JwtService, JwtAuthenticationFilter
 ├── bibliolab-frontend/            projet Vue + Vuetify
-│   └── src/                       App.vue, api.js, components/BookList.vue, components/LoginForm.vue
+│   └── src/                       App.vue, api.js, components/ (BookList, BookManager, LoginForm…), composables/usePagedBooks.js
 ├── database/                      01-create-and-seed.sql, 02-auth.sql, verify-relations.sql
 ├── docs/                          wireframe, architecture, tickets Jira, collection Postman, demo/
 ├── .github/
@@ -149,22 +149,43 @@ Après connexion (par exemple `reader` / `Reader#2026`), le formulaire disparaî
 
 ## Contrat de l'API
 
-`GET /api/books` renvoie une liste JSON. `authorName` et `themeName` sont obtenus en reliant les tables
-`author` et `theme` ; ils ne sont pas stockés dans `book`. **Ne pas renommer les champs.**
+`GET /api/books` renvoie **une page** de livres : les livres dans `content`, la position dans `page`.
+`authorName` et `themeName` sont obtenus en reliant les tables `author` et `theme` ;
+ils ne sont pas stockés dans `book`. **Ne pas renommer les champs.**
 
 ```json
-[
-  {
-    "id": 1,
-    "title": "Dune",
-    "publicationYear": 1965,
-    "authorId": 1,
-    "authorName": "Frank Herbert",
-    "themeId": 1,
-    "themeName": "Science-fiction"
-  }
-]
+{
+  "content": [
+    {
+      "id": 1,
+      "title": "Dune",
+      "publicationYear": 1965,
+      "authorId": 1,
+      "authorName": "Frank Herbert",
+      "themeId": 1,
+      "themeName": "Science-fiction"
+    }
+  ],
+  "page": { "size": 10, "number": 0, "totalElements": 2, "totalPages": 1 }
+}
 ```
+
+**Pagination (`Pageable` de Spring Data)** : tous les paramètres sont facultatifs et se combinent.
+
+| Paramètre | Rôle | Par défaut |
+|---|---|---|
+| `page` | Numéro de page, **à partir de 0** | `0` |
+| `size` | Livres par page (au plus 50 : `?size=1000` renvoie 50 livres) | `10` |
+| `sort` | Tri, par exemple `sort=title` ou `sort=publicationYear,desc` ; champ inconnu → 400 | `id` |
+| `themeId` | Livres d'un thème | tous |
+| `search` | Texte cherché dans le titre **ou** le nom de l'auteur, sans tenir compte des majuscules | aucun |
+
+Exemple : `GET /api/books?search=herbert&page=0&size=5&sort=title`. Les filtres s'appliquent avant
+la pagination : `totalElements` compte tous les livres correspondants, pas seulement ceux de la page.
+Le frontend affiche 10 livres par page avec un composant `v-pagination`.
+
+`GET /api/authors` renvoie pour chaque auteur `{ "id": 1, "name": "Frank Herbert", "bookCount": 1 }` :
+`bookCount` est compté par la base, puisque le frontend ne reçoit plus tous les livres d'un coup.
 
 | SQL | Java / JSON |
 |---|---|
@@ -176,14 +197,14 @@ Après connexion (par exemple `reader` / `Reader#2026`), le formulaire disparaî
 
 | Méthode | URL | Rôle | Accès | Codes de réponse |
 |---|---|---|---|---|
-| GET | `/api/books` | Liste (filtre `?themeId=1`) | Public | 200 |
+| GET | `/api/books` | Liste paginée (`?page`, `?size`, `?sort`, `?themeId`, `?search`) | Public | 200, 400 |
 | GET | `/api/books/{id}` | Détail | Public | 200, 404 |
 | POST | `/api/books` | Création | Connecté | 201, 400, 401, 404 |
 | PUT | `/api/books/{id}` | Modification | Connecté | 200, 400, 401, 404 |
 | DELETE | `/api/books/{id}` | Suppression | ADMIN | 204, 401, 403, 404 |
 | GET | `/api/themes` | Liste des thèmes | Public | 200 |
 | POST | `/api/themes` | Création | Connecté | 201, 400, 401, 409 |
-| GET | `/api/authors` | Liste des auteurs | Public | 200 |
+| GET | `/api/authors` | Liste des auteurs, avec leur nombre de livres | Public | 200 |
 | POST | `/api/authors` | Création | Connecté | 201, 400, 401 |
 | POST | `/api/auth/login` | Connexion | Public | 200, 400, 401 |
 
@@ -220,9 +241,9 @@ mvnw.cmd test     # Windows
 
 | Classe de test | Ce qu'elle vérifie | Outils |
 |---|---|---|
-| `BookServiceTest` | Règles du Service : filtre par thème, titre nettoyé, auteur ou livre introuvable | JUnit 5, Mockito, AssertJ |
+| `BookServiceTest` | Règles du Service : page demandée, filtres thème et recherche (jokers LIKE échappés), titre nettoyé, auteur ou livre introuvable | JUnit 5, Mockito, AssertJ |
 | `ThemeServiceTest` | Création d'un thème, refus d'un doublon (`DuplicateResourceException`) | JUnit 5, Mockito |
-| `BookControllerTest` | Codes HTTP, JSON du contrat, validation (400), erreurs 404 | MockMvc « standalone » |
+| `BookControllerTest` | Codes HTTP, JSON du contrat (page de livres), paramètres de pagination (défauts, maximum 50, tri inconnu → 400), validation (400), erreurs 404 | MockMvc « standalone » |
 | `JwtServiceTest` | Contenu du token, token expiré, signature invalide | JUnit 5, AssertJ |
 | `AuthServiceTest` | Connexion réussie, mauvais mot de passe, utilisateur inconnu | JUnit 5, Mockito |
 
@@ -241,7 +262,7 @@ le code HTTP et le contenu (onglet *Test Results*). La variable de collection `b
 |---|---|
 | 1. Socle | `GET /api/hello`, `GET /api/books` au format du contrat |
 | 2. Connexion (JWT) | Login admin et reader (200 + token), mauvais mot de passe (401), identifiant vide (400) |
-| 3. CRUD et erreurs | Filtre par thème, détail, 404 « Livre introuvable : 99 », création (201 + `Location`), modification, 400 (titre vide, année négative, JSON mal formé), 404 auteur inconnu, 409 thème existant, suppression (204 puis 404) |
+| 3. CRUD et erreurs | Filtre par thème, pagination (`size=1&page=1`), recherche (`search=herbert`), tri inconnu (400), détail, 404 « Livre introuvable : 99 », création (201 + `Location`), modification, 400 (titre vide, année négative, JSON mal formé), 404 auteur inconnu, 409 thème existant, suppression (204 puis 404) |
 | 4. Règles d'accès | POST sans token → 401 ; DELETE avec reader → 403 ; DELETE avec admin → 204 ; token modifié → 401 ; GET sans token → 200 |
 
 En ligne de commande : `npx newman run docs/postman/BiblioLab.postman_collection.json --env-var baseUrl=http://localhost:8080`.
