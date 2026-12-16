@@ -1,0 +1,57 @@
+{
+  "info": {
+    "_postman_id": "3f1d8f2e-6b1a-4c55-9a3e-0b1b11a0b001",
+    "name": "BiblioLab",
+    "description": "Tests manuels de l'API BiblioLab. Variable baseUrl : http://localhost:8080 par défaut (modifier si l'API tourne sur un autre port).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" }
+  ],
+  "item": [
+    {
+      "name": "Socle",
+      "item": [
+        {
+          "name": "GET /api/hello",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/hello" },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Hello BiblioLab', () => pm.expect(pm.response.text()).to.eql('Hello BiblioLab'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /api/books",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/books" },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const books = pm.response.json();",
+                  "pm.test('Dune et Fondation', () => pm.expect(books.map(b => b.title)).to.include.members(['Dune', 'Fondation']));",
+                  "pm.test('Contrat JSON respecté', () => {",
+                  "  const dune = books.find(b => b.title === 'Dune');",
+                  "  pm.expect(dune).to.have.all.keys('id', 'title', 'publicationYear', 'authorId', 'authorName', 'themeId', 'themeName');",
+                  "  pm.expect(dune.authorName).to.eql('Frank Herbert');",
+                  "  pm.expect(dune.themeName).to.eql('Science-fiction');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
