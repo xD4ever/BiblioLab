@@ -23,31 +23,59 @@ Comportement attendu :
 - Si l'API est indisponible, un message d'erreur compréhensible est affiché.
 - Si la liste est vide, l'écran indique qu'aucun livre n'est disponible.
 
+Comportement attendu — phase 2 :
+
+- Un visiteur non connecté peut toujours consulter le catalogue (lecture seule).
+- Un formulaire de connexion demande identifiant et mot de passe ; un message clair s'affiche si les identifiants sont invalides.
+- Après connexion, le nom de l'utilisateur est affiché avec un bouton « Se déconnecter ».
+- Seul un utilisateur connecté peut créer ou modifier un livre ; seul un ADMIN peut en supprimer.
+- Si le jeton a expiré, l'utilisateur est invité à se reconnecter.
+
 Documents : [wireframe](docs/wireframe.svg) · [architecture et modèle de données](docs/architecture.md)
 · [découpage Jira](docs/jira-tickets.md) · [collection Postman](docs/postman/BiblioLab.postman_collection.json)
+· [réponses réelles de l'API](docs/demo/api-responses.md) · [résultat de `./mvnw test`](docs/demo/mvnw-test.txt)
 
 ## Technologies
 
 | Partie | Technologie |
 |---|---|
 | Frontend | Vue 3 + Vuetify 4 (Vite), JavaScript |
-| Backend | Java 25, Spring Boot 4.2, Maven (wrapper `mvnw`), Spring Data JPA, Spring Security, springdoc (Swagger) |
+| Backend | Java 25, Spring Boot 4.2, Maven (wrapper `mvnw`), Spring Data JPA / Hibernate, Lombok, springdoc (Swagger) |
+| Sécurité | Spring Security, JWT (JJWT 0.13), mots de passe hachés avec BCrypt |
 | Base de données | PostgreSQL |
-| Outils | pgAdmin, Postman, Git / GitHub, Jira (clé LIB) |
+| Tests | JUnit 5, Mockito, AssertJ, MockMvc ; Postman pour les tests manuels |
+| Outils | pgAdmin, Postman, Git / GitHub (Actions), Jira (clé LIB) |
 
 ## Organisation du dépôt
 
 ```
 bibliolab/
-├── backend/              projet Spring Boot (groupe fr.cours, artifact bibliolab-api)
-├── bibliolab-frontend/   projet Vue + Vuetify
-├── database/             01-create-and-seed.sql, verify-relations.sql
-├── docs/                 wireframe, architecture, tickets Jira, collection Postman
+├── backend/                       projet Spring Boot (groupe fr.cours, artifact bibliolab-api)
+│   └── src/main/java/fr/cours/bibliolab_api/
+│       ├── configuration/         OpenApiConfiguration, SecurityConfiguration
+│       ├── controller/            HelloController, BookController, ThemeController, AuthorController, AuthController
+│       ├── service/               BookService, ThemeService, AuthorService, AuthService
+│       ├── repository/            BookRepository, AuthorRepository, ThemeRepository, UserRepository
+│       ├── entity/                Book, Author, Theme, AppUser
+│       ├── dto/                   BookRequest, BookResponse, ThemeRequest/Response, AuthorRequest/Response,
+│       │                          LoginRequest, LoginResponse, ApiError
+│       ├── mapper/                BookMapper
+│       ├── exception/             ResourceNotFoundException, DuplicateResourceException, GlobalExceptionHandler
+│       └── security/              JwtService, JwtAuthenticationFilter
+├── bibliolab-frontend/            projet Vue + Vuetify
+│   └── src/                       App.vue, api.js, components/BookList.vue, components/LoginForm.vue
+├── database/                      01-create-and-seed.sql, 02-auth.sql, verify-relations.sql
+├── docs/                          wireframe, architecture, tickets Jira, collection Postman, demo/
 ├── .github/
-│   └── pull_request_template.md
+│   ├── pull_request_template.md
+│   └── workflows/ci.yml           ./mvnw test et npm run build à chaque Pull Request
 ├── .gitignore
 └── README.md
 ```
+
+Chaque couche a un rôle et ne fait que cela : le Controller reçoit HTTP et choisit le code de réponse,
+le Service porte les règles et ne renvoie que des DTO, le Repository accède aux données,
+le Mapper convertit entité → DTO, le `GlobalExceptionHandler` décide des codes d'erreur.
 
 ## Installation et lancement
 
@@ -162,6 +190,9 @@ Après connexion (par exemple `reader` / `Reader#2026`), le formulaire disparaî
 **Connexion** : `POST /api/auth/login` avec `{ "username": "admin", "password": "Admin#2026" }` renvoie
 `{ "token": "eyJ…", "username": "admin", "role": "ADMIN" }`. Le token s'envoie ensuite dans l'en-tête
 `Authorization: Bearer <token>` ; il expire au bout de 60 minutes (`app.jwt.expiration-minutes`).
+Le token est signé avec `JWT_SECRET` : HS256 exige au moins 32 caractères, et JJWT choisit automatiquement
+l'algorithme HMAC le plus fort que permet la longueur du secret (HS512 à partir de 64 caractères).
+Pour lire le contenu d'un token de test (nom, rôle, expiration), le coller sur jwt.io — jamais un token de production.
 
 Comptes de démonstration (`database/02-auth.sql`, **pour le TD uniquement**, mots de passe publics) :
 
@@ -235,4 +266,28 @@ En ligne de commande : `npx newman run docs/postman/BiblioLab.postman_collection
 - `main` : versions livrées ; `develop` : intégration. Les deux sont protégées : jamais de push direct.
 - Une branche courte par ticket, créée depuis `develop` : `feat/LIB-04-list-books`, `refactor/LIB-08-lombok`, `test/LIB-13-unit-tests`.
 - Commits au format `type(ticket): description` : `feat(LIB-04): expose books endpoint`.
-- Pull Request vers `develop` (modèle dans `.github/`), relue par au moins une personne ; livraison par une PR `develop` → `main`.
+- Pull Request vers `develop` (modèle dans `.github/`), relue par au moins une personne, CI verte
+  (`.github/workflows/ci.yml` : `./mvnw test` et `npm run build`) ; livraison par une PR `develop` → `main`.
+
+Une branche par ticket, dans l'ordre du TD (voir [`docs/jira-tickets.md`](docs/jira-tickets.md)) :
+`docs/LIB-01-project-documentation` → `feat/LIB-02-database` → `feat/LIB-03-spring-boot-hello`
+→ `feat/LIB-04-list-books` → `feat/LIB-05-vue-booklist` → `feat/LIB-06-connect-api` → `docs/LIB-07-finalize-socle`
+→ `refactor/LIB-08-lombok` → `feat/LIB-09-dto-mapper-services` → `feat/LIB-10-error-handling`
+→ `feat/LIB-11-crud-api` → `feat/LIB-12-jwt-login` → `test/LIB-13-unit-tests` → `feat/LIB-14-vue-login`
+→ `docs/LIB-15-finalize-phase-2`.
+
+## Livrables (section 9 du TD)
+
+| Livrable | Où |
+|---|---|
+| Lien du dépôt GitHub avec l'historique des commits | à compléter après le push |
+| README avec installation, configuration et lancement | ce fichier |
+| Wireframe et schéma d'architecture | [`docs/wireframe.svg`](docs/wireframe.svg), [`docs/architecture.md`](docs/architecture.md) |
+| Script SQL de création et de données initiales | [`database/01-create-and-seed.sql`](database/01-create-and-seed.sql) |
+| Captures d'écran du frontend | à ajouter dans `docs/demo/` (déconnecté, puis connecté) |
+| Réponse JSON de l'API | [`docs/demo/api-responses.md`](docs/demo/api-responses.md) |
+| Tickets Jira (LIB-01 à LIB-15) avec liens vers les PR | [`docs/jira-tickets.md`](docs/jira-tickets.md) pour créer le tableau |
+| Phase 2 : script `02-auth.sql` et `application-local.properties.example` (sans secret) | [`database/02-auth.sql`](database/02-auth.sql), [`backend/src/main/resources/application-local.properties.example`](backend/src/main/resources/application-local.properties.example) |
+| Phase 2 : collection Postman (login, CRUD, erreurs 400 / 401 / 403 / 404 / 409) | [`docs/postman/BiblioLab.postman_collection.json`](docs/postman/BiblioLab.postman_collection.json) |
+| Phase 2 : résultat de `./mvnw test` | [`docs/demo/mvnw-test.txt`](docs/demo/mvnw-test.txt) |
+| Phase 2 : captures de l'écran de connexion | à ajouter dans `docs/demo/` |
