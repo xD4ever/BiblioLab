@@ -102,6 +102,23 @@ Si l'API tourne sur un autre port, créer `bibliolab-frontend/.env.local` (ignor
 VITE_API_URL=http://localhost:8081/api
 ```
 
+**Connexion (phase 2)** : sans être connecté, le catalogue s'affiche avec le formulaire de connexion au-dessus.
+Après connexion (par exemple `reader` / `Reader#2026`), le formulaire disparaît et l'en-tête affiche
+« Connecté : reader » avec un bouton « Se déconnecter ». Tous les appels passent par `src/api.js`, qui ajoute le token.
+
+| Scénario | Résultat attendu |
+|---|---|
+| Ouvrir l'application sans être connecté | Le catalogue s'affiche, avec le formulaire de connexion au-dessus |
+| Se connecter avec `reader` / `Reader#2026` | Le formulaire disparaît ; « Connecté : reader » et le bouton de déconnexion apparaissent |
+| Se connecter avec un mauvais mot de passe | Le message « Identifiants invalides. » s'affiche |
+| Actualiser la page après connexion | L'utilisateur reste connecté (le token est conservé) |
+| Cliquer sur « Se déconnecter » | Le formulaire de connexion réapparaît |
+| Le token expire (60 minutes) | « Votre session a expiré, reconnectez-vous. » et le formulaire réapparaît |
+
+> **Où est stocké le token ?** Dans `localStorage` : simple, mais tout script de la page peut le lire
+> (une faille XSS suffirait à le voler). C'est un compromis acceptable pour un TD ; en production,
+> on privilégie souvent un cookie `HttpOnly` et des tokens à durée de vie courte.
+
 ## Contrat de l'API
 
 `GET /api/books` renvoie une liste JSON. `authorName` et `themeName` sont obtenus en reliant les tables
