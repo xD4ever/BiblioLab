@@ -1,20 +1,16 @@
 <script setup>
   import { onMounted, ref } from 'vue'
-
-  // Adresse de l'API : http://localhost:8080/api par défaut,
-  // modifiable dans bibliolab-frontend/.env.local (VITE_API_URL), fichier ignoré par Git.
-  const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8080/api'
+  import { apiFetch } from '../api'
 
   const books = ref([])
   const loading = ref(true)
   const error = ref('')
 
   // Chargement une seule fois, à l'ouverture de la page.
+  // L'utilitaire commun gère l'URL de l'API et le token.
   onMounted(async () => {
     try {
-      const response = await fetch(`${API_URL}/books`)
-      if (!response.ok) throw new Error(`HTTP ${response.status}`)
-      books.value = await response.json()
+      books.value = await apiFetch('/books')
     } catch {
       error.value = 'Impossible de charger le catalogue.'
     } finally {
