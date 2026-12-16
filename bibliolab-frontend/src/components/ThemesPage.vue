@@ -58,21 +58,19 @@
       <v-table v-else class="ref-table">
         <thead>
           <tr>
-            <th class="col-id">ID</th>
             <th>Libellé du thème</th>
             <th class="col-side">Filtrage</th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="theme in themes" :key="theme.id">
-            <td class="col-id">#{{ theme.id }}</td>
             <td><v-chip color="primary" size="small" variant="tonal">{{ theme.name }}</v-chip></td>
             <td class="col-side">
               <a class="link" href="#" @click.prevent="emit('show-books', theme.id)">Voir les livres →</a>
             </td>
           </tr>
           <tr v-if="themes.length === 0">
-            <td class="text-medium-emphasis" colspan="3">Aucun thème pour le moment.</td>
+            <td class="text-medium-emphasis" colspan="2">Aucun thème pour le moment.</td>
           </tr>
         </tbody>
       </v-table>
@@ -140,10 +138,6 @@
   .ref-table thead th {
     background: rgb(var(--v-theme-surface-light));
     font-size: 0.8rem;
-  }
-
-  .col-id {
-    width: 70px;
   }
 
   .col-side {

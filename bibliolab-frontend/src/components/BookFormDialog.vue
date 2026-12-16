@@ -22,9 +22,10 @@
   const required = value => (value !== null && value !== '' && value !== undefined) || 'Champ obligatoire'
   const maxLength = value => (value ?? '').length <= 100 || '100 caractères maximum'
 
-  const withId = item => ({ title: `${item.name} (id: ${item.id})`, value: item.id })
-  const authorItems = computed(() => props.authors.map(withId))
-  const themeItems = computed(() => props.themes.map(withId))
+  // Les listes affichent le nom ; l'id reste la valeur envoyée à l'API.
+  const toItem = item => ({ title: item.name, value: item.id })
+  const authorItems = computed(() => props.authors.map(toItem))
+  const themeItems = computed(() => props.themes.map(toItem))
 
   // Exactement le corps envoyé à l'API (contrat BookRequest).
   const payload = computed(() => ({
