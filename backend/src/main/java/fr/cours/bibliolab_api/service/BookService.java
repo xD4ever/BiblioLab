@@ -3,6 +3,7 @@ package fr.cours.bibliolab_api.service;
 import fr.cours.bibliolab_api.dto.BookResponse;
 import fr.cours.bibliolab_api.entity.Book;
 import fr.cours.bibliolab_api.repository.BookRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -13,14 +14,11 @@ import java.util.List;
  * La transformation se fait dans la transaction : les relations LAZY sont encore accessibles.
  */
 @Service
+@RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class BookService {
 
     private final BookRepository bookRepository;
-
-    public BookService(BookRepository bookRepository) {
-        this.bookRepository = bookRepository;
-    }
 
     public List<BookResponse> findAll() {
         return bookRepository.findAll().stream()
@@ -29,13 +27,14 @@ public class BookService {
     }
 
     private BookResponse toResponse(Book book) {
-        return new BookResponse(
-                book.getId(),
-                book.getTitle(),
-                book.getPublicationYear(),
-                book.getAuthor().getId(),
-                book.getAuthor().getName(),
-                book.getTheme().getId(),
-                book.getTheme().getName());
+        return BookResponse.builder()
+                .id(book.getId())
+                .title(book.getTitle())
+                .publicationYear(book.getPublicationYear())
+                .authorId(book.getAuthor().getId())
+                .authorName(book.getAuthor().getName())
+                .themeId(book.getTheme().getId())
+                .themeName(book.getTheme().getName())
+                .build();
     }
 }
