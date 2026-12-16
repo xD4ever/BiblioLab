@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, develop]
+
+jobs:
+  backend:
+    name: Backend (./mvnw test)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+      # Tests unitaires : ni Spring démarré ni base de données nécessaires.
+      - run: ./mvnw -B test
+
+  frontend:
+    name: Frontend (npm run build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: bibliolab-frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: bibliolab-frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build
