@@ -64,7 +64,7 @@ bibliolab/
 │       └── security/              JwtService, JwtAuthenticationFilter
 ├── bibliolab-frontend/            projet Vue + Vuetify
 │   └── src/                       App.vue, api.js, components/ (BookList, BookManager, LoginForm…), composables/usePagedBooks.js
-├── database/                      01-create-and-seed.sql, 02-auth.sql, verify-relations.sql
+├── database/                      01-create-and-seed.sql, 02-auth.sql, 03-sample-books.sql, verify-relations.sql
 ├── docs/                          wireframe, architecture, tickets Jira, collection Postman, demo/
 ├── .github/
 │   ├── pull_request_template.md
@@ -91,6 +91,9 @@ Vérifier dans un terminal : `node --version`, `npm --version`, `java -version`,
 3. Exécuter [`database/verify-relations.sql`](database/verify-relations.sql) : deux lignes attendues,
    Dune / Frank Herbert / Science-fiction et Fondation / Isaac Asimov / Science-fiction.
 4. Phase 2 : exécuter [`database/02-auth.sql`](database/02-auth.sql) (table `app_user` et comptes de démonstration).
+5. Facultatif : exécuter [`database/03-sample-books.sql`](database/03-sample-books.sql) pour ajouter 6 thèmes
+   (Roman, Policier, Fantastique, Poésie, Théâtre, Jeunesse) et 50 livres francophones : le catalogue
+   compte alors 52 livres, soit 6 pages de 10. Le script peut être relancé sans créer de doublons.
 
 ### 2. Backend
 
