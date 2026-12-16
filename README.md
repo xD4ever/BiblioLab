@@ -62,6 +62,7 @@ Vérifier dans un terminal : `node --version`, `npm --version`, `java -version`,
 2. Ouvrir le Query Tool sur cette base et exécuter [`database/01-create-and-seed.sql`](database/01-create-and-seed.sql).
 3. Exécuter [`database/verify-relations.sql`](database/verify-relations.sql) : deux lignes attendues,
    Dune / Frank Herbert / Science-fiction et Fondation / Isaac Asimov / Science-fiction.
+4. Phase 2 : exécuter [`database/02-auth.sql`](database/02-auth.sql) (table `app_user` et comptes de démonstration).
 
 ### 2. Backend
 
@@ -69,7 +70,8 @@ Vérifier dans un terminal : `node --version`, `npm --version`, `java -version`,
 
 1. Copier `backend/src/main/resources/application-local.properties.example`
    en `application-local.properties` (même dossier ; ce fichier est ignoré par Git).
-2. Y renseigner l'URL, l'utilisateur et le mot de passe PostgreSQL.
+2. Y renseigner l'URL, l'utilisateur et le mot de passe PostgreSQL, ainsi que `JWT_SECRET` :
+   une chaîne aléatoire d'au moins 32 caractères (par exemple `openssl rand -base64 48`).
 3. Lancer, dans le dossier `backend/` :
 
    ```bash
@@ -125,16 +127,53 @@ VITE_API_URL=http://localhost:8081/api
 | `author_id` | `authorId` |
 | `theme_id` | `themeId` |
 
+### Routes et droits d'accès (phase 2)
+
+| Méthode | URL | Rôle | Accès | Codes de réponse |
+|---|---|---|---|---|
+| GET | `/api/books` | Liste (filtre `?themeId=1`) | Public | 200 |
+| GET | `/api/books/{id}` | Détail | Public | 200, 404 |
+| POST | `/api/books` | Création | Connecté | 201, 400, 401, 404 |
+| PUT | `/api/books/{id}` | Modification | Connecté | 200, 400, 401, 404 |
+| DELETE | `/api/books/{id}` | Suppression | ADMIN | 204, 401, 403, 404 |
+| GET | `/api/themes` | Liste des thèmes | Public | 200 |
+| POST | `/api/themes` | Création | Connecté | 201, 400, 401, 409 |
+| GET | `/api/authors` | Liste des auteurs | Public | 200 |
+| POST | `/api/authors` | Création | Connecté | 201, 400, 401 |
+| POST | `/api/auth/login` | Connexion | Public | 200, 400, 401 |
+
+**Connexion** : `POST /api/auth/login` avec `{ "username": "admin", "password": "Admin#2026" }` renvoie
+`{ "token": "eyJ…", "username": "admin", "role": "ADMIN" }`. Le token s'envoie ensuite dans l'en-tête
+`Authorization: Bearer <token>` ; il expire au bout de 60 minutes (`app.jwt.expiration-minutes`).
+
+Comptes de démonstration (`database/02-auth.sql`, **pour le TD uniquement**, mots de passe publics) :
+
+| Identifiant | Mot de passe | Rôle |
+|---|---|---|
+| `admin` | `Admin#2026` | ADMIN |
+| `reader` | `Reader#2026` | USER |
+
+**Format d'erreur** (toutes les erreurs, y compris 401 et 403) :
+
+```json
+{ "status": 404, "error": "Not Found", "message": "Livre introuvable : 99", "timestamp": "2026-12-15T10:15:30Z" }
+```
+
 ## Tests manuels
 
-Importer [`docs/postman/BiblioLab.postman_collection.json`](docs/postman/BiblioLab.postman_collection.json) dans Postman.
-Chaque requête vérifie automatiquement le code HTTP et le contenu (onglet *Test Results*).
-La variable de collection `baseUrl` vaut `http://localhost:8080` ; l'adapter si besoin.
+Importer [`docs/postman/BiblioLab.postman_collection.json`](docs/postman/BiblioLab.postman_collection.json) dans Postman,
+puis lancer **toute la collection dans l'ordre** (*Run collection*) : la connexion enregistre les tokens
+(`adminToken`, `readerToken`) que les requêtes suivantes utilisent. Chaque requête vérifie automatiquement
+le code HTTP et le contenu (onglet *Test Results*). La variable de collection `baseUrl` vaut `http://localhost:8080`.
 
-| Requête | Résultat attendu |
+| Dossier | Ce qui est vérifié |
 |---|---|
-| `GET /api/hello` | 200 et `Hello BiblioLab` |
-| `GET /api/books` | 200, Dune et Fondation avec auteur et thème |
+| 1. Socle | `GET /api/hello`, `GET /api/books` au format du contrat |
+| 2. Connexion (JWT) | Login admin et reader (200 + token), mauvais mot de passe (401), identifiant vide (400) |
+| 3. CRUD et erreurs | Filtre par thème, détail, 404 « Livre introuvable : 99 », création (201 + `Location`), modification, 400 (titre vide, année négative, JSON mal formé), 404 auteur inconnu, 409 thème existant, suppression (204 puis 404) |
+| 4. Règles d'accès | POST sans token → 401 ; DELETE avec reader → 403 ; DELETE avec admin → 204 ; token modifié → 401 ; GET sans token → 200 |
+
+En ligne de commande : `npx newman run docs/postman/BiblioLab.postman_collection.json --env-var baseUrl=http://localhost:8080`.
 
 ## Dépannage rapide
 
@@ -145,6 +184,11 @@ La variable de collection `baseUrl` vaut `http://localhost:8080` ; l'adapter si 
 | `password authentication failed` | Vérifier l'utilisateur et le mot de passe PostgreSQL du profil local |
 | `relation … does not exist` | Le script `database/01-create-and-seed.sql` n'a pas été exécuté dans la base `bibliolab` |
 | `Schema-validation: …` au démarrage | Comparer les entités (`@Column`) et le schéma SQL ; ne pas remplacer `validate` par `update` |
+| `relation « app_user » inexistante` | Le script `database/02-auth.sql` n'a pas été exécuté dans la base `bibliolab` |
+| `Could not resolve placeholder 'JWT_SECRET'` | Ajouter `JWT_SECRET` dans `application-local.properties` et lancer avec le profil `local` |
+| `WeakKeyException` au démarrage | `JWT_SECRET` est trop court : au moins 32 caractères pour HS256 |
+| 401 alors que je suis connecté | Token absent, expiré ou mal formé : vérifier l'en-tête `Authorization: Bearer <token>` (avec l'espace) |
+| 403 Forbidden | Utilisateur connecté mais rôle insuffisant (USER sur un DELETE) : comportement attendu |
 
 ## Workflow Git
 

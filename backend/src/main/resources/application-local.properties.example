@@ -7,5 +7,9 @@ SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/bibliolab
 SPRING_DATASOURCE_USERNAME=<utilisateur_postgresql>
 SPRING_DATASOURCE_PASSWORD=<mot_de_passe_postgresql>
 
+# Secret de signature des JWT : chaîne aléatoire d'au moins 32 caractères.
+# Générer par exemple avec : openssl rand -base64 48
+JWT_SECRET=<chaîne aléatoire d'au moins 32 caractères>
+
 # Facultatif : changer le port si 8080 est déjà utilisé sur votre poste.
 # server.port=8081
