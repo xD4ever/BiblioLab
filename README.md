@@ -159,6 +159,29 @@ Comptes de démonstration (`database/02-auth.sql`, **pour le TD uniquement**, mo
 { "status": 404, "error": "Not Found", "message": "Livre introuvable : 99", "timestamp": "2026-12-15T10:15:30Z" }
 ```
 
+## Tests unitaires
+
+Les tests unitaires vérifient chaque classe isolément, sans démarrer Spring ni la base : ils sont rapides.
+Dans le dossier `backend/` :
+
+```bash
+mvnw.cmd test     # Windows
+./mvnw test       # macOS / Linux
+# Rapports détaillés : target/surefire-reports
+```
+
+| Classe de test | Ce qu'elle vérifie | Outils |
+|---|---|---|
+| `BookServiceTest` | Règles du Service : filtre par thème, titre nettoyé, auteur ou livre introuvable | JUnit 5, Mockito, AssertJ |
+| `ThemeServiceTest` | Création d'un thème, refus d'un doublon (`DuplicateResourceException`) | JUnit 5, Mockito |
+| `BookControllerTest` | Codes HTTP, JSON du contrat, validation (400), erreurs 404 | MockMvc « standalone » |
+| `JwtServiceTest` | Contenu du token, token expiré, signature invalide | JUnit 5, AssertJ |
+| `AuthServiceTest` | Connexion réussie, mauvais mot de passe, utilisateur inconnu | JUnit 5, Mockito |
+
+Nommage : `méthode_condition_résultat`, par exemple `findById_unknownId_throwsResourceNotFound`.
+Un test doit pouvoir échouer : en retirant le `trim()` du titre dans `BookService`,
+`create_validRequest_trimsTitleAndReturnsResponse` devient rouge.
+
 ## Tests manuels
 
 Importer [`docs/postman/BiblioLab.postman_collection.json`](docs/postman/BiblioLab.postman_collection.json) dans Postman,

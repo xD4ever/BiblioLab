@@ -127,6 +127,26 @@
 					</execution>
 				</executions>
 			</plugin>
+			<!-- Tests : charge Mockito comme agent Java au démarrage (le chargement dynamique
+			     sera interdit par les futurs JDK). Expose ${org.mockito:mockito-core:jar} à Surefire. -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-dependency-plugin</artifactId>
+				<executions>
+					<execution>
+						<goals>
+							<goal>properties</goal>
+						</goals>
+					</execution>
+				</executions>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<configuration>
+					<argLine>-javaagent:${org.mockito:mockito-core:jar}</argLine>
+				</configuration>
+			</plugin>
 		</plugins>
 	</build>
 
