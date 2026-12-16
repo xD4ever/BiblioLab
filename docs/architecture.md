@@ -6,7 +6,7 @@ Le backend applique les règles et utilise JPA / Hibernate pour interroger la ba
 ```mermaid
 flowchart LR
     subgraph Navigateur
-        UI["Frontend<br/>Vue 3 + Vuetify<br/>BookList, LoginForm"]
+        UI["Frontend<br/>Vue 3 + Vuetify<br/>ListeLivres, FormulaireConnexion"]
     end
 
     subgraph API["Backend Spring Boot (bibliolab-api)"]

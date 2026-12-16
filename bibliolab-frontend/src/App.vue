@@ -1,10 +1,10 @@
 <script setup>
   import { onMounted, onUnmounted, ref } from 'vue'
-  import AuthorsPage from './components/AuthorsPage.vue'
-  import BookList from './components/BookList.vue'
-  import BookManager from './components/BookManager.vue'
-  import LoginForm from './components/LoginForm.vue'
-  import ThemesPage from './components/ThemesPage.vue'
+  import PageAuteurs from './components/PageAuteurs.vue'
+  import ListeLivres from './components/ListeLivres.vue'
+  import GestionLivres from './components/GestionLivres.vue'
+  import FormulaireConnexion from './components/FormulaireConnexion.vue'
+  import PageThemes from './components/PageThemes.vue'
   import { clearSession, getRole, getUser, hasExpiredSession, SESSION_EXPIRED_EVENT, tokenExpiresInMs } from './api'
 
   const EXPIRED_MESSAGE = 'Votre session a expiré, reconnectez-vous.'
@@ -100,7 +100,7 @@
     <v-main>
       <!-- 01 : visiteur — connexion + catalogue public -->
       <v-container v-if="!user" class="py-6" max-width="720">
-        <LoginForm @logged-in="onLoggedIn" />
+        <FormulaireConnexion @logged-in="onLoggedIn" />
         <v-alert
           v-if="sessionMessage"
           border="start"
@@ -113,14 +113,14 @@
         >
           Jeton expiré : « {{ sessionMessage }} »
         </v-alert>
-        <BookList class="mt-6" />
+        <ListeLivres class="mt-6" />
       </v-container>
 
       <!-- 02 à 05 : connecté — gestion des livres, auteurs et thèmes -->
       <v-container v-else class="py-6" max-width="1100">
-        <BookManager v-if="page === 'books'" v-model:theme-id="themeFilter" :is-admin="role === 'ADMIN'" />
-        <AuthorsPage v-else-if="page === 'authors'" />
-        <ThemesPage v-else @show-books="showThemeBooks" />
+        <GestionLivres v-if="page === 'books'" v-model:theme-id="themeFilter" :is-admin="role === 'ADMIN'" />
+        <PageAuteurs v-else-if="page === 'authors'" />
+        <PageThemes v-else @show-books="showThemeBooks" />
       </v-container>
     </v-main>
   </v-app>

@@ -1,0 +1,15 @@
+$ ./mvnw test   (backend/, 2026-12-16)
+
+Running fr.cours.bibliolab_api.controller.LivreControllerTest
+Tests run: 17, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.110 s -- in fr.cours.bibliolab_api.controller.LivreControllerTest
+Running fr.cours.bibliolab_api.security.JwtServiceTest
+Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.424 s -- in fr.cours.bibliolab_api.security.JwtServiceTest
+Running fr.cours.bibliolab_api.service.AuthentificationServiceTest
+Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.284 s -- in fr.cours.bibliolab_api.service.AuthentificationServiceTest
+Running fr.cours.bibliolab_api.service.LivreServiceTest
+Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.458 s -- in fr.cours.bibliolab_api.service.LivreServiceTest
+Running fr.cours.bibliolab_api.service.ThemeServiceTest
+Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.017 s -- in fr.cours.bibliolab_api.service.ThemeServiceTest
+Tests run: 36, Failures: 0, Errors: 0, Skipped: 0
+BUILD SUCCESS
+Total time:  12.433 s

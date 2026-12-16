@@ -3,7 +3,7 @@ package fr.cours.bibliolab_api.service;
 import fr.cours.bibliolab_api.dto.ThemeRequest;
 import fr.cours.bibliolab_api.dto.ThemeResponse;
 import fr.cours.bibliolab_api.entity.Theme;
-import fr.cours.bibliolab_api.exception.DuplicateResourceException;
+import fr.cours.bibliolab_api.exception.RessourceDejaExistanteException;
 import fr.cours.bibliolab_api.repository.ThemeRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -45,7 +45,7 @@ class ThemeServiceTest {
         when(themeRepository.existsByNameIgnoreCase("Science-fiction")).thenReturn(true);
 
         assertThatThrownBy(() -> themeService.create(new ThemeRequest("Science-fiction")))
-                .isInstanceOf(DuplicateResourceException.class)
+                .isInstanceOf(RessourceDejaExistanteException.class)
                 .hasMessage("Le thème existe déjà : Science-fiction");
         verify(themeRepository, never()).save(any());
     }

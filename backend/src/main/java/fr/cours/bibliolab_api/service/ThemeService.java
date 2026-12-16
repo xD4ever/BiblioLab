@@ -3,7 +3,7 @@ package fr.cours.bibliolab_api.service;
 import fr.cours.bibliolab_api.dto.ThemeRequest;
 import fr.cours.bibliolab_api.dto.ThemeResponse;
 import fr.cours.bibliolab_api.entity.Theme;
-import fr.cours.bibliolab_api.exception.DuplicateResourceException;
+import fr.cours.bibliolab_api.exception.RessourceDejaExistanteException;
 import fr.cours.bibliolab_api.repository.ThemeRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -29,7 +29,7 @@ public class ThemeService {
     public ThemeResponse create(ThemeRequest request) {
         String name = request.name().trim();
         if (themeRepository.existsByNameIgnoreCase(name)) {
-            throw new DuplicateResourceException("Le thème existe déjà : " + name);
+            throw new RessourceDejaExistanteException("Le thème existe déjà : " + name);
         }
         Theme theme = new Theme();
         theme.setName(name);
