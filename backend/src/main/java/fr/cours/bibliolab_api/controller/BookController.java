@@ -17,9 +17,9 @@ public class BookController {
     // Injection par constructeur : Lombok génère le constructeur des champs final.
     private final BookService service;
 
-    /** GET /api/books → 200 et la liste des livres (contrat JSON). */
+    /** GET /api/books → 200 et la liste des livres (contrat JSON). Le CRUD complet arrive avec LIB-11. */
     @GetMapping
     public List<BookResponse> getBooks() {
-        return service.findAll();
+        return service.findAll(null);
     }
 }
