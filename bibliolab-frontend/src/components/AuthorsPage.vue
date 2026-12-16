@@ -56,21 +56,19 @@
       <v-table v-else class="ref-table">
         <thead>
           <tr>
-            <th class="col-id">ID</th>
             <th>Nom complet de l'auteur</th>
             <th class="col-side">Ouvrages liés</th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="author in authors" :key="author.id">
-            <td class="col-id">#{{ author.id }}</td>
             <td class="name">{{ author.name }}</td>
             <td class="col-side">
               <v-chip size="x-small" variant="tonal">{{ plural(author.bookCount) }}</v-chip>
             </td>
           </tr>
           <tr v-if="authors.length === 0">
-            <td class="text-medium-emphasis" colspan="3">Aucun auteur pour le moment.</td>
+            <td class="text-medium-emphasis" colspan="2">Aucun auteur pour le moment.</td>
           </tr>
         </tbody>
       </v-table>
@@ -142,10 +140,6 @@
   .ref-table thead th {
     background: rgb(var(--v-theme-surface-light));
     font-size: 0.8rem;
-  }
-
-  .col-id {
-    width: 70px;
   }
 
   .col-side {
