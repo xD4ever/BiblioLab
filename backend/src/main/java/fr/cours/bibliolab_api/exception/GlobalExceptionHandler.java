@@ -1,6 +1,7 @@
 package fr.cours.bibliolab_api.exception;
 
 import fr.cours.bibliolab_api.dto.ApiError;
+import fr.cours.bibliolab_api.validation.InvalidJsonValueException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.core.PropertyReferenceException;
 import org.springframework.http.HttpStatus;
@@ -59,9 +60,15 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.BAD_REQUEST, message);
     }
 
-    /** Corps de requête absent ou JSON mal formé. */
+    /**
+     * Corps de requête absent ou JSON mal formé.
+     * Exception : une valeur refusée à la lecture (année 1965.5…) renvoie son propre message, « champ : message ».
+     */
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ApiError> handleUnreadableBody(HttpMessageNotReadableException ex) {
+        if (ex.getMostSpecificCause() instanceof InvalidJsonValueException invalid) {
+            return build(HttpStatus.BAD_REQUEST, fieldName(invalid) + invalid.getOriginalMessage());
+        }
         return build(HttpStatus.BAD_REQUEST, "Le corps de la requête n'est pas un JSON valide");
     }
 
@@ -90,6 +97,11 @@ public class GlobalExceptionHandler {
         }
         log.error("Erreur inattendue", ex);
         return build(HttpStatus.INTERNAL_SERVER_ERROR, "Une erreur interne est survenue");
+    }
+
+    /** « publicationYear : » d'après le chemin JSON de l'erreur, ou rien s'il est inconnu. */
+    private static String fieldName(InvalidJsonValueException ex) {
+        return ex.getPath().isEmpty() ? "" : ex.getPath().getLast().getPropertyName() + " : ";
     }
 
     private ResponseEntity<ApiError> build(HttpStatus status, String message) {

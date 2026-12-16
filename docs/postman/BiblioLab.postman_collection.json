@@ -510,6 +510,94 @@
           ]
         },
         {
+          "name": "POST /api/books année décimale",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/books",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\": \"Livre\", \"publicationYear\": 1965.5, \"authorId\": 1, \"themeId\": 1}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('JSON d\\'erreur du contrat', () => { pm.expect(pm.response.json()).to.have.all.keys('status', 'error', 'message', 'timestamp'); pm.expect(pm.response.json().message).to.eql(\"publicationYear : L'année doit être un nombre entier, sans point ni virgule\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /api/books année future",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/books",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\": \"Livre\", \"publicationYear\": {{nextYear}}, \"authorId\": 1, \"themeId\": 1}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// L'année suivante est calculée à l'exécution : la requête reste valable chaque année.",
+                  "pm.variables.set('nextYear', new Date().getFullYear() + 1);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('JSON d\\'erreur du contrat', () => { pm.expect(pm.response.json()).to.have.all.keys('status', 'error', 'message', 'timestamp'); pm.expect(pm.response.json().message).to.eql(\"publicationYear : L'année ne peut pas dépasser l'année en cours\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "POST /api/books authorId = 99",
           "request": {
             "method": "POST",

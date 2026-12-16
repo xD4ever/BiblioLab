@@ -22,6 +22,21 @@
   const required = value => (value !== null && value !== '' && value !== undefined) || 'Champ obligatoire'
   const maxLength = value => (value ?? '').length <= 100 || '100 caractères maximum'
 
+  // Année facultative : chiffres uniquement (ni point, ni virgule), entre 1 et l'année en cours.
+  // L'API applique les mêmes règles ; ici, elles évitent un aller-retour et guident la saisie.
+  const currentYear = new Date().getFullYear()
+  const isEmpty = value => value === '' || value === null || value === undefined
+  const digitsOnly = value => isEmpty(value) || /^\d+$/.test(String(value)) || 'Chiffres uniquement, sans point ni virgule'
+  const yearRange = value => isEmpty(value) || !/^\d+$/.test(String(value))
+    || (Number(value) >= 1 && Number(value) <= currentYear) || `L'année doit être comprise entre 1 et ${currentYear}`
+
+  // Bloque la frappe de tout caractère qui n'est pas un chiffre (« . », « , », « e », « - »…) ;
+  // les touches de contrôle (effacer, flèches, Tab, raccourcis Ctrl/Cmd) restent utilisables.
+  function digitsOnlyKeydown (event) {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.key.length !== 1) return
+    if (!/\d/.test(event.key)) event.preventDefault()
+  }
+
   const withId = item => ({ title: `${item.name} (id: ${item.id})`, value: item.id })
   const authorItems = computed(() => props.authors.map(withId))
   const themeItems = computed(() => props.themes.map(withId))
@@ -29,7 +44,7 @@
   // Exactement le corps envoyé à l'API (contrat BookRequest).
   const payload = computed(() => ({
     title: title.value.trim(),
-    publicationYear: year.value === '' || year.value === null ? null : Number(year.value),
+    publicationYear: isEmpty(year.value) ? null : Number(year.value),
     authorId: authorId.value,
     themeId: themeId.value,
   }))
@@ -94,10 +109,12 @@
           id="book-year"
           v-model="year"
           density="compact"
-          max="2100"
-          min="1"
-          type="number"
+          inputmode="numeric"
+          maxlength="4"
+          :placeholder="`1 à ${currentYear}`"
+          :rules="[digitsOnly, yearRange]"
           variant="outlined"
+          @keydown="digitsOnlyKeydown"
         />
 
         <label class="field-label" for="book-author">Auteur *</label>
