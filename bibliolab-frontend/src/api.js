@@ -4,6 +4,7 @@
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8080/api'
 const TOKEN_KEY = 'bibliolab_token'
 const USER_KEY = 'bibliolab_user'
+const ROLE_KEY = 'bibliolab_role'
 
 /** Événement émis quand l'API refuse le token (401) : l'interface invite à se reconnecter. */
 export const SESSION_EXPIRED_EVENT = 'bibliolab:session-expired'
@@ -41,14 +42,31 @@ export function getUser () {
   return localStorage.getItem(USER_KEY)
 }
 
+/**
+ * Rôle de l'utilisateur connecté (« ADMIN » ou « USER »), ou null.
+ * Sert seulement à adapter l'interface : c'est l'API qui applique réellement les droits.
+ */
+export function getRole () {
+  return getUser() === null ? null : localStorage.getItem(ROLE_KEY)
+}
+
 export function saveSession (session) {
   localStorage.setItem(TOKEN_KEY, session.token)
   localStorage.setItem(USER_KEY, session.username)
+  localStorage.setItem(ROLE_KEY, session.role)
 }
 
 export function clearSession () {
   localStorage.removeItem(TOKEN_KEY)
   localStorage.removeItem(USER_KEY)
+  localStorage.removeItem(ROLE_KEY)
+}
+
+/** Message à afficher pour une erreur levée par apiFetch. */
+export function errorMessage (error) {
+  if (error.status === 0) return 'API indisponible : impossible de joindre le serveur.'
+  if (error.status === 403) return 'Action réservée au rôle ADMIN.'
+  return error.message
 }
 
 /**

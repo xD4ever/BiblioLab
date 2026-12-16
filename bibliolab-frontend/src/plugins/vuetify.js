@@ -12,7 +12,23 @@ import 'vuetify/styles'
 
 // https://vuetifyjs.com/en/introduction/why-vuetify/#feature-guides
 export default createVuetify({
+  // Thème clair aux couleurs du wireframe (docs/wireframe.png).
   theme: {
-    defaultTheme: 'system',
+    defaultTheme: 'bibliolab',
+    themes: {
+      bibliolab: {
+        dark: false,
+        colors: {
+          'primary': '#2563EB',
+          'success': '#16A34A',
+          'error': '#DC2626',
+          'warning': '#D97706',
+          'info': '#2563EB',
+          'background': '#FFFFFF',
+          'surface': '#FFFFFF',
+          'surface-light': '#F1F5F9',
+        },
+      },
+    },
   },
 })
